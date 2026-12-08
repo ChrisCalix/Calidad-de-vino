@@ -1,0 +1,76 @@
+# Hito 2.1 - descarga y ETL
+# 2026-12-08 06:21:11 -0400
+
+$ make data
+.venv/bin/python -m wine.data.download
+winequality-red.csv: sha256 4a402cf041b025d4566d954c3b9ba8635a3a8a01e039005d97d6a710278cf05e OK
+winequality-white.csv: sha256 76c3f809815c17c07212622f776311faeb31e87610d52c26d87d6e361b169836 OK
+
+$ PYTHONPATH=src python -m wine.data.etl
+{
+  "seed": 42,
+  "umbral_premium": 7,
+  "tintos": {
+    "filas_crudas": 1599,
+    "duplicados_eliminados": 240,
+    "filas_limpias": 1359,
+    "premium": 184,
+    "tasa_premium": 0.1354
+  },
+  "blancos": {
+    "filas_crudas": 4898,
+    "duplicados_eliminados": 937,
+    "filas_limpias": 3961,
+    "premium": 825,
+    "tasa_premium": 0.2083
+  },
+  "conjuntos": {
+    "train.csv": {
+      "filas": 924,
+      "premium": 125,
+      "tasa_premium": 0.1353
+    },
+    "test.csv": {
+      "filas": 231,
+      "premium": 31,
+      "tasa_premium": 0.1342
+    },
+    "monitor_green.csv": {
+      "filas": 204,
+      "premium": 28,
+      "tasa_premium": 0.1373
+    },
+    "monitor_red_white.csv": {
+      "filas": 3961,
+      "premium": 825,
+      "tasa_premium": 0.2083
+    }
+  },
+  "solapamiento": {
+    "train_test": 0,
+    "train_monitor_green": 0,
+    "test_monitor_green": 0
+  }
+}
+
+$ pytest tests/test_etl.py -v
+============================= test session starts ==============================
+platform darwin -- Python 3.14.5, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/christian/vino
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collected 17 items
+
+tests/test_etl.py .................                                      [100%]
+
+============================== 17 passed in 1.49s ==============================
+
+$ ruff check src tests api scripts
+All checks passed!
+
+$ wc -l data/processed/*.csv
+     205 data/processed/monitor_green.csv
+    3962 data/processed/monitor_red_white.csv
+     232 data/processed/test.csv
+     925 data/processed/train.csv
+    5324 total

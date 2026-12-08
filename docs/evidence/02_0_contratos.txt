@@ -1,0 +1,43 @@
+# Hito 2.0 - contratos alineados al Prompt 0 y Python 3.14
+# 2026-12-08 06:14:51 -0400
+
+$ python --version
+Python 3.14.5
+
+$ pip check
+No broken requirements found.
+
+$ pip freeze == requirements.txt + requirements-dev.txt
+identico (96 pines)
+
+$ ruff check src tests api scripts
+All checks passed!
+
+$ pytest -v
+============================= test session starts ==============================
+platform darwin -- Python 3.14.5, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/christian/vino
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0
+collected 5 items
+
+tests/test_config.py .....                                               [100%]
+
+============================== 5 passed in 0.01s ===============================
+
+$ PYTHONPATH=src python -c "from wine import config; print(config.EXPERIMENT, config.TARGET, config.FEATURES[8], config.MODEL_URI)"
+wine-premium premium ph models:/wine-premium-classifier@champion
+
+$ MLFLOW_TRACKING_URI=http://localhost:5678 python scripts/mlflow_smoke.py
+tracking uri : http://localhost:5678
+experimento  : wine-premium-dev (id=1)
+🏃 View run smoke at: http://localhost:5678/#/experiments/1/runs/e66dd7a2becd490888bcd209045355c4
+🧪 View experiment at: http://localhost:5678/#/experiments/1
+run escrito  : e66dd7a2becd490888bcd209045355c4
+param leído  : {'smoke_param': 'hola'}
+métrica leída: {'smoke_metric': 0.5}
+artefactos   : ['smoke.txt']
+artifact uri : mlflow-artifacts:/1/e66dd7a2becd490888bcd209045355c4/artifacts
+runs en wine-premium-dev: 2
+SMOKE OK

@@ -16,9 +16,9 @@ from pathlib import Path
 import mlflow
 from mlflow.tracking import MlflowClient
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from src.wine import config
+from wine import config
 
 PARAM = ("smoke_param", "hola")
 METRIC = ("smoke_metric", 0.5)
@@ -30,7 +30,7 @@ def main() -> int:
     mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
     print(f"tracking uri : {mlflow.get_tracking_uri()}")
 
-    experiment = mlflow.set_experiment(config.EXPERIMENT_DEV)
+    experiment = mlflow.set_experiment(config.EXPERIMENT_SMOKE)
     print(f"experimento  : {experiment.name} (id={experiment.experiment_id})")
 
     with mlflow.start_run(run_name="smoke") as run:

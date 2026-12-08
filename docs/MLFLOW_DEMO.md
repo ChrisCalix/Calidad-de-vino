@@ -11,19 +11,19 @@ docker compose up -d --wait mlflow
 curl -f http://localhost:5678/health
 ```
 
-Abrir <http://localhost:5678>. Tener a mano el nombre del experimento (`wine-premium-dev`),
+Abrir <http://localhost:5678>. Tener a mano el nombre del experimento (`wine-premium`),
 el del modelo (`wine-premium-classifier`) y la métrica principal (`test_f1_premium`); los
 tres salen de `src/wine/config.py`.
 
 ## 1. Abrir el experimento
 
-1. En la barra lateral, **Experiments** → `wine-premium-dev`.
+1. En la barra lateral, **Experiments** → `wine-premium`.
 2. Señalar que cada fila es un run: una ejecución de entrenamiento con sus parámetros,
    métricas y artefactos.
 
 Qué decir: "todo lo que entrenamos queda aquí; nadie anota resultados a mano".
 
-`[CAPTURA 01: docs/evidence/demo_01_experimento.png — lista de runs del experimento]`
+`[CAPTURA 01: docs/evidence/02_mlflow_01_experimento.png — lista de runs del experimento]`
 
 ## 2. Elegir columnas
 
@@ -34,7 +34,7 @@ Qué decir: "todo lo que entrenamos queda aquí; nadie anota resultados a mano".
 
 Qué decir: "la tabla se arma con lo que nos importa comparar".
 
-`[CAPTURA 02: docs/evidence/demo_02_columnas.png — tabla con columnas elegidas]`
+`[CAPTURA 02: docs/evidence/02_mlflow_02_columnas.png — tabla con columnas elegidas]`
 
 ## 3. Ordenar y filtrar por test_f1_premium
 
@@ -54,7 +54,7 @@ Qué decir: "la tabla se arma con lo que nos importa comparar".
 Qué decir: "medimos F1 de la clase premium porque es la minoritaria; la exactitud sola
 premiaría a un modelo que nunca dice premium".
 
-`[CAPTURA 03: docs/evidence/demo_03_orden_filtro.png — runs ordenados y filtrados]`
+`[CAPTURA 03: docs/evidence/02_mlflow_03_orden_filtro.png — runs ordenados y filtrados]`
 
 ## 4. Comparar runs
 
@@ -65,19 +65,21 @@ premiaría a un modelo que nunca dice premium".
 
 Qué decir: "aquí se ve qué hiperparámetro movió la métrica y cuánto".
 
-`[CAPTURA 04: docs/evidence/demo_04_comparar.png — comparación de runs]`
+`[CAPTURA 04: docs/evidence/02_mlflow_04_comparar.png — comparación de runs]`
 
 ## 5. Abrir artefactos
 
 1. Volver a la lista y entrar al mejor run.
 2. Pestaña **Artifacts**.
-3. Abrir la carpeta del modelo (archivo `MLmodel`, dependencias) y los artefactos de
-   evaluación (matriz de confusión, reporte de clasificación).
+3. Abrir `figures/` (matriz de confusión, curva ROC y curva precisión-recall) y
+   `baseline_stats.json` (estadísticas del train que usará el detector de drift).
+4. Desde el mismo run, abrir el modelo registrado por el run para ver `MLmodel`, la firma
+   de entrada y las dependencias.
 
 Qué decir: "el run guarda el modelo y la evidencia de cómo se evaluó; los sirve el propio
 servidor, el cliente no toca el disco".
 
-`[CAPTURA 05: docs/evidence/demo_05_artefactos.png — artefactos del mejor run]`
+`[CAPTURA 05: docs/evidence/02_mlflow_05_artefactos.png — artefactos del mejor run]`
 
 ## 6. Abrir el Registry
 
@@ -87,7 +89,7 @@ servidor, el cliente no toca el disco".
 Qué decir: "la API no carga un archivo ni un número de versión: carga
 `models:/wine-premium-classifier@champion`. Promover un modelo es mover el alias".
 
-`[CAPTURA 06: docs/evidence/demo_06_registry.png — versiones y aliases del modelo]`
+`[CAPTURA 06: docs/evidence/02_mlflow_06_registry.png — versiones y aliases del modelo]`
 
 ## 7. Seguir la traza versión → run
 
@@ -98,7 +100,7 @@ Qué decir: "la API no carga un archivo ni un número de versión: carga
 
 Qué decir: "de lo que está en producción podemos llegar, con un clic, a cómo se entrenó".
 
-`[CAPTURA 07: docs/evidence/demo_07_traza.png — versión champion y su run de origen]`
+`[CAPTURA 07: docs/evidence/02_mlflow_07_traza.png — versión champion y su run de origen]`
 
 ## Cierre
 

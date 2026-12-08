@@ -1,0 +1,26 @@
+# Etapa 2 - criterios de cierre
+# 2026-12-08 06:26:57 -0400
+
+$ grep -rnE "pickle\.dump|joblib\.dump" --include="*.py" --include="*.ipynb" . --exclude-dir=.venv --exclude-dir=.git ; echo "coincidencias: $?"  (1 = ninguna)
+codigo de salida de grep: 1 (1 = ninguna coincidencia)
+
+$ find . -name "*.ipynb" -o -name "*.pkl" -o -name "*.joblib" (fuera de .venv)
+(fin de la lista)
+
+$ conteo en MLflow
+runs en wine-premium : 9 | estados: {'FINISHED': 9}
+por variante: {'hist_gradient_boosting': 3, 'random_forest': 3, 'logistic_regression': 3}
+splits (digest train/test) distintos entre runs: 1
+semillas distintas: {'42'} | folds: {'5'}
+versiones de wine-premium-classifier : 3
+alias champion -> version 2 (random_forest, run 042fd59df7f94327a40520d69ed42baa)
+alias challenger -> version 3 (hist_gradient_boosting, run 7f88b79b2844474c8529e4d591d3b7e1)
+
+$ make lint
+.venv/bin/python -m ruff check src tests api scripts
+All checks passed!
+
+$ make test
+.venv/bin/python -m pytest
+...................................                                      [100%]
+35 passed in 4.10s

@@ -1,0 +1,45 @@
+{
+  "seed": 42,
+  "umbral_premium": 7,
+  "tintos": {
+    "filas_crudas": 1599,
+    "duplicados_eliminados": 240,
+    "filas_limpias": 1359,
+    "premium": 184,
+    "tasa_premium": 0.1354
+  },
+  "blancos": {
+    "filas_crudas": 4898,
+    "duplicados_eliminados": 937,
+    "filas_limpias": 3961,
+    "premium": 825,
+    "tasa_premium": 0.2083
+  },
+  "conjuntos": {
+    "train.csv": {
+      "filas": 924,
+      "premium": 125,
+      "tasa_premium": 0.1353
+    },
+    "test.csv": {
+      "filas": 231,
+      "premium": 31,
+      "tasa_premium": 0.1342
+    },
+    "monitor_green.csv": {
+      "filas": 204,
+      "premium": 28,
+      "tasa_premium": 0.1373
+    },
+    "monitor_red_white.csv": {
+      "filas": 3961,
+      "premium": 825,
+      "tasa_premium": 0.2083
+    }
+  },
+  "solapamiento": {
+    "train_test": 0,
+    "train_monitor_green": 0,
+    "test_monitor_green": 0
+  }
+}
