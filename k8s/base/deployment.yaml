@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wine-api
+  namespace: wine-mlops
+  labels:
+    app: wine-api
+spec:
+  # Réplicas base. Con el HPA activo este campo lo gobierna el HPA: scripts/k8s_up.sh
+  # reaplica este manifiesto conservando el valor vivo para no pisar su decisión.
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: wine-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Nunca se quita un pod antes de que su reemplazo esté Ready.
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: wine-api
+    spec:
+      # preStop (5 s) + cierre ordenado de uvicorn caben holgados en 30 s.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: api
+          # scripts/k8s_up.sh sustituye esta etiqueta por una única derivada del ID de
+          # la imagen (wine-api:local-<id>): el nodo guarda en caché las etiquetas ya
+          # descargadas y con IfNotPresent nunca vería un wine-api:local reconstruido.
+          image: wine-api:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: wine-api-config
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            # El request de CPU es la base del cálculo del HPA: 60 % de 250m = 150m.
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          # /health responde en cuanto el proceso arranca. Hasta 120 s de margen
+          # (60 x 2 s) antes de que liveness pueda reiniciar un pod lento en arrancar.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 60
+          # /ready solo da 200 con el modelo ya descargado de MLflow: un pod sin
+          # modelo no recibe tráfico, pero tampoco se reinicia (la API reintenta sola).
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Tolerante a propósito (6 x 10 s): bajo carga /health puede tardar, y reiniciar
+          # un pod saturado solo empeora la saturación (cada arranque gasta CPU y vuelve
+          # a descargar el modelo). Solo se reinicia un proceso colgado de verdad.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            # Al borrar un pod, Kubernetes lo quita de los endpoints y le manda SIGTERM
+            # a la vez. La pausa da tiempo a que el balanceador deje de enviarle
+            # peticiones antes de que uvicorn empiece a cerrarse.
+            preStop:
+              sleep:
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false

@@ -1,0 +1,43 @@
+# scripts/demo_k8s.sh escalado
+# 2026-12-08 07:39:57 -0400
+
+[07:39:57] contexto de kubectl: docker-desktop
+[07:39:57] réplicas deseadas al empezar: 2
+
+AVISO: hay un HPA activo. Mientras exista deshace cualquier kubectl scale, así que
+       lo RETIRO durante esta prueba y lo REPONGO al terminar.
+NAME       REFERENCE             TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+wine-api   Deployment/wine-api   cpu: 27%/60%   2         3         2          78s
+horizontalpodautoscaler.autoscaling "wine-api" deleted from wine-mlops namespace
+
+$ kubectl -n wine-mlops scale deployment/wine-api --replicas=2
+deployment.apps/wine-api scaled
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-9mrkb   1/1     Running   0          42s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          92s
+[07:39:58] 2 réplicas Ready
+
+$ kubectl -n wine-mlops scale deployment/wine-api --replicas=4
+deployment.apps/wine-api scaled
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-7svbb   1/1     Running   0          18s
+wine-api-6d7d7d5d64-9mrkb   1/1     Running   0          60s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          110s
+wine-api-6d7d7d5d64-wtprt   1/1     Running   0          18s
+[07:40:16] 4 réplicas Ready
+
+$ kubectl -n wine-mlops scale deployment/wine-api --replicas=2
+deployment.apps/wine-api scaled
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-9mrkb   1/1     Running   0          82s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          2m12s
+[07:40:38] 2 réplicas Ready
+
+[07:40:38] repongo el HPA desde k8s/hpa/hpa.yaml
+horizontalpodautoscaler.autoscaling/wine-api created
+[07:40:38] el HPA vuelve a gobernar las réplicas (tarda unos segundos en leer la CPU)
+NAME       REFERENCE             TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+wine-api   Deployment/wine-api   cpu: <unknown>/60%   2         3         0          0s
+
+Secuencia pedida: 2 -> 4 -> 2. Réplicas deseadas al terminar: 2, Ready: 2.
+RESULTADO: OK

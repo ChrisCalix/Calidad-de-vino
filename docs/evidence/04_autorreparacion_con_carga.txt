@@ -1,0 +1,121 @@
+# Verificación (d): con el HPA activo y bajo carga se borra un pod
+# 2026-12-08 07:48:56 -0400
+
+$ scripts/k8s_load.sh 240 8
+job.batch/wine-load-jz9wc
+
+Espero a que el HPA empiece a escalar por la carga:
+  07:48:57 cpu=4% deseadas=2 ready=2
+  07:49:02 cpu=4% deseadas=2 ready=2
+  07:49:07 cpu=4% deseadas=2 ready=2
+  07:49:13 cpu=4% deseadas=2 ready=2
+  07:49:18 cpu=4% deseadas=2 ready=2
+  07:49:23 cpu=4% deseadas=2 ready=2
+  07:49:28 cpu=4% deseadas=2 ready=2
+  07:49:33 cpu=121% deseadas=3 ready=2
+
+$ kubectl -n wine-mlops get hpa wine-api   (antes de borrar el pod)
+NAME       REFERENCE             TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+wine-api   Deployment/wine-api   cpu: 121%/60%   2         3         2          8m56s
+
+$ scripts/demo_k8s.sh autorreparacion
+# scripts/demo_k8s.sh autorreparacion
+# 2026-12-08 07:49:34 -0400
+
+[07:49:34] contexto de kubectl: docker-desktop
+[07:49:34] hay un HPA activo: las réplicas deseadas pueden cambiar durante la prueba
+NAME       REFERENCE             TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+wine-api   Deployment/wine-api   cpu: 121%/60%   2         3         2          8m56s
+$ kubectl -n wine-mlops get pods -l app=wine-api
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-9mrkb   1/1     Running   0          10m
+wine-api-6d7d7d5d64-jpmhz   0/1     Running   0          5s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          11m
+
+[07:49:34] bucle de peticiones a http://localhost:8080/predict en marcha; 5 s de tráfico antes de borrar
+[07:49:40] borro el pod wine-api-6d7d7d5d64-9mrkb (réplicas deseadas ahora: 3)
+pod "wine-api-6d7d7d5d64-9mrkb" deleted from wine-mlops namespace
+  [07:49:40] deseadas=3 ready=2  pod borrado sigue existiendo=si
+  [07:49:42] deseadas=3 ready=1  pod borrado sigue existiendo=si
+  [07:49:45] deseadas=3 ready=1  pod borrado sigue existiendo=si
+  [07:49:47] deseadas=3 ready=1  pod borrado sigue existiendo=si
+  [07:49:50] deseadas=3 ready=2  pod borrado sigue existiendo=si
+  [07:49:55] deseadas=3 ready=2  pod borrado sigue existiendo=si
+  [07:49:57] deseadas=3 ready=2  pod borrado sigue existiendo=si
+  [07:49:59] deseadas=3 ready=2  pod borrado sigue existiendo=no
+  [07:50:02] deseadas=3 ready=2  pod borrado sigue existiendo=no
+  [07:50:04] deseadas=3 ready=2  pod borrado sigue existiendo=no
+  [07:50:06] deseadas=3 ready=3  pod borrado sigue existiendo=no
+[07:50:06] 5 s más de tráfico tras la recuperación
+
+$ kubectl -n wine-mlops get pods -l app=wine-api
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-jpmhz   1/1     Running   0          44s
+wine-api-6d7d7d5d64-kcbv8   1/1     Running   0          33s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          11m
+
+Tiempo hasta recuperar las réplicas deseadas: 28 s
+Peticiones totales: 63. Fallidas: 0 (criterio: 0).
+RESULTADO: OK
+
+El HPA sigue escalando con la carga todavía activa:
+  07:50:13 cpu=164% deseadas=3 ready=3
+  07:50:19 cpu=153% deseadas=3 ready=3
+  07:50:24 cpu=153% deseadas=3 ready=3
+  07:50:29 cpu=153% deseadas=3 ready=3
+
+$ kubectl -n wine-mlops get hpa wine-api   (después de borrar el pod)
+NAME       REFERENCE             TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+wine-api   Deployment/wine-api   cpu: 123%/60%   2         3         3          9m57s
+
+Espero a que termine la carga y el HPA vuelva al mínimo:
+  07:50:35 cpu=123% deseadas=3 ready=3 pods=3
+  07:50:45 cpu=121% deseadas=3 ready=3 pods=3
+  07:50:56 cpu=121% deseadas=3 ready=3 pods=3
+  07:51:06 cpu=108% deseadas=3 ready=3 pods=3
+  07:51:17 cpu=108% deseadas=3 ready=3 pods=3
+  07:51:27 cpu=108% deseadas=3 ready=3 pods=3
+  07:51:38 cpu=126% deseadas=3 ready=3 pods=3
+  07:51:48 cpu=144% deseadas=3 ready=3 pods=3
+  07:51:59 cpu=144% deseadas=3 ready=3 pods=3
+  07:52:09 cpu=140% deseadas=3 ready=3 pods=3
+  07:52:20 cpu=107% deseadas=3 ready=3 pods=3
+  07:52:30 cpu=107% deseadas=3 ready=3 pods=3
+  07:52:41 cpu=108% deseadas=3 ready=3 pods=3
+  07:52:51 cpu=103% deseadas=3 ready=3 pods=3
+  07:53:02 cpu=102% deseadas=3 ready=3 pods=3
+  07:53:12 cpu=102% deseadas=3 ready=3 pods=3
+  07:53:23 cpu=88% deseadas=3 ready=3 pods=3
+  07:53:33 cpu=5% deseadas=3 ready=3 pods=3
+  07:53:44 cpu=5% deseadas=3 ready=3 pods=3
+  07:53:54 cpu=3% deseadas=3 ready=3 pods=3
+  07:54:05 cpu=4% deseadas=3 ready=3 pods=3
+  07:54:15 cpu=4% deseadas=3 ready=3 pods=3
+  07:54:26 cpu=4% deseadas=2 ready=2 pods=2
+
+$ kubectl -n wine-mlops logs job.batch/wine-load-jz9wc
+carga: 8 hilos durante 240 s contra http://wine-api.wine-mlops.svc.cluster.local:8080/predict
+  t=  15s ok=869 fallidas=0 ritmo=57.9 pet/s
+  t=  30s ok=1905 fallidas=0 ritmo=63.5 pet/s
+  t=  45s ok=2474 fallidas=0 ritmo=55.0 pet/s
+  t=  60s ok=2624 fallidas=0 ritmo=43.7 pet/s
+  t=  75s ok=3019 fallidas=0 ritmo=40.2 pet/s
+  t=  90s ok=3681 fallidas=0 ritmo=40.9 pet/s
+  t= 105s ok=4262 fallidas=0 ritmo=40.6 pet/s
+  t= 120s ok=5024 fallidas=0 ritmo=41.9 pet/s
+  t= 135s ok=6246 fallidas=0 ritmo=46.3 pet/s
+  t= 150s ok=7614 fallidas=0 ritmo=50.8 pet/s
+  t= 165s ok=8865 fallidas=0 ritmo=53.7 pet/s
+  t= 180s ok=9677 fallidas=0 ritmo=53.8 pet/s
+  t= 195s ok=10236 fallidas=0 ritmo=52.5 pet/s
+  t= 210s ok=10841 fallidas=0 ritmo=51.6 pet/s
+  t= 225s ok=11359 fallidas=0 ritmo=50.5 pet/s
+  t= 240s ok=11966 fallidas=0 ritmo=49.9 pet/s
+carga terminada: 11974 peticiones, 0 fallidas
+
+$ kubectl -n wine-mlops get pods
+NAME                        READY   STATUS      RESTARTS   AGE
+wine-api-6d7d7d5d64-jpmhz   1/1     Running     0          4m57s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running     0          16m
+wine-load-jz9wc-2nvvr       0/1     Completed   0          5m29s
+wine-load-nb2zp-nfknz       0/1     Completed   0          9m30s

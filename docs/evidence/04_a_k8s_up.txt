@@ -1,0 +1,75 @@
+# Verificación (a): scripts/k8s_up.sh desde un namespace borrado
+# 2026-12-08 07:37:53 -0400
+
+$ kubectl delete namespace wine-mlops --wait=true
+namespace "wine-mlops" deleted
+
+$ kubectl get namespace wine-mlops
+Error from server (NotFound): namespaces "wine-mlops" not found
+
+$ scripts/k8s_up.sh
+
+[07:38:25] ── 1/7 Comprobaciones previas ──
+[07:38:25] contexto de kubectl: docker-desktop
+[07:38:25] MLflow sano; champion = versión 2 de wine-premium-classifier
+[07:38:25] imagen a desplegar: wine-api:local-d7da047cd0fb
+
+[07:38:25] ── 2/7 metrics-server ──
+serviceaccount/metrics-server unchanged
+clusterrole.rbac.authorization.k8s.io/system:aggregated-metrics-reader unchanged
+clusterrole.rbac.authorization.k8s.io/system:metrics-server unchanged
+rolebinding.rbac.authorization.k8s.io/metrics-server-auth-reader unchanged
+clusterrolebinding.rbac.authorization.k8s.io/metrics-server:system:auth-delegator unchanged
+clusterrolebinding.rbac.authorization.k8s.io/system:metrics-server unchanged
+service/metrics-server unchanged
+deployment.apps/metrics-server configured
+apiservice.apiregistration.k8s.io/v1beta1.metrics.k8s.io unchanged
+deployment "metrics-server" successfully rolled out
+
+[07:38:25] ── 3/7 Namespace y configuración ──
+namespace/wine-mlops created
+configmap/wine-api-config created
+
+[07:38:26] ── 4/7 Deployment y Service ──
+deployment.apps/wine-api created
+service/wine-api created
+
+[07:38:26] ── 5/7 Rollout (cada pod descarga el modelo de MLflow antes de quedar Ready) ──
+Waiting for deployment "wine-api" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "wine-api" rollout to finish: 1 of 2 updated replicas are available...
+deployment "wine-api" successfully rolled out
+
+[07:38:39] ── 6/7 HPA y métricas ──
+horizontalpodautoscaler.autoscaling/wine-api created
+[07:38:39] espero a que kubectl top devuelva valores para los pods de la API
+NAME                        CPU(cores)   MEMORY(bytes)   
+wine-api-6d7d7d5d64-cnqgv   444m         279Mi           
+wine-api-6d7d7d5d64-rwwvk   347m         267Mi           
+[07:38:54] espero a que el HPA lea la CPU (deja de mostrar <unknown>)
+
+[07:39:10] ── 7/7 Acceso desde el host ──
+
+[07:39:10] ── Resumen ──
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/wine-api-6d7d7d5d64-cnqgv   1/1     Running   0          44s
+pod/wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          44s
+
+NAME               TYPE           CLUSTER-IP    EXTERNAL-IP   PORT(S)          AGE
+service/wine-api   LoadBalancer   10.96.36.26   172.22.0.3    8080:31134/TCP   44s
+
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/wine-api   2/2     2            2           44s
+
+NAME                                  DESIRED   CURRENT   READY   AGE
+replicaset.apps/wine-api-6d7d7d5d64   2         2         2       44s
+
+NAME                                           REFERENCE             TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/wine-api   Deployment/wine-api   cpu: 4%/60%   2         3         2          31s
+
+$ curl -s http://localhost:8080/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"042fd59df7f94327a40520d69ed42baa","loaded_at":"2026-12-08T11:38:37.611443Z","served_by":"wine-api-6d7d7d5d64-cnqgv"}
+
+API desde el host:     http://localhost:8080
+API desde otros pods:  http://wine-api.wine-mlops.svc.cluster.local:8080
+RESULTADO: OK
+codigo de salida: 0

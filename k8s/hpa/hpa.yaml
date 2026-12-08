@@ -1,0 +1,40 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: wine-api
+  namespace: wine-mlops
+  labels:
+    app: wine-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: wine-api
+  minReplicas: 2
+  # 3 y no más: es lo que cabe en la memoria REAL de Docker Desktop contando el límite
+  # de 512Mi por pod. El cálculo está en docs/K8S_DEMO.md ("Por qué maxReplicas = 3").
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          # Porcentaje sobre el request de CPU (250m): escala al pasar de 150m de media.
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      # Reacciona sin esperar, pero como mucho 1 pod cada 30 s: cada pod nuevo gasta
+      # CPU al arrancar y descarga el modelo de MLflow; no conviene arrancarlos a la vez.
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
+    scaleDown:
+      # Baja solo si la recomendación se mantiene 60 s, y de a 1 pod cada 30 s.
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
