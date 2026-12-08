@@ -1,0 +1,79 @@
+# Hito 2.3 - registro de versiones
+# 2026-12-08 06:25:41 -0400
+# (todos con PYTHONPATH=src MLFLOW_TRACKING_URI=http://localhost:5678)
+
+$ python -m wine.train.register register
+Registered model 'wine-premium-classifier' already exists. Creating a new version of this model...
+2026/12/08 06:25:44 WARNING mlflow.tracking._model_registry.fluent: Run with id f545272d98934c4a8288a165f34e78ae has no artifacts at artifact path 'model', registering model based on models:/m-ddfd4313dc3044aa81a5008c7ec9f9b6 instead
+2026/12/08 06:25:44 INFO mlflow.store.model_registry.abstract_store: Waiting up to 300 seconds for model version to finish creation. Model name: wine-premium-classifier, version 1
+Created version '1' of model 'wine-premium-classifier'.
+Registered model 'wine-premium-classifier' already exists. Creating a new version of this model...
+2026/12/08 06:25:44 WARNING mlflow.tracking._model_registry.fluent: Run with id 042fd59df7f94327a40520d69ed42baa has no artifacts at artifact path 'model', registering model based on models:/m-3e6b7c95258c42f79bbdf663f1570c18 instead
+2026/12/08 06:25:44 INFO mlflow.store.model_registry.abstract_store: Waiting up to 300 seconds for model version to finish creation. Model name: wine-premium-classifier, version 2
+Created version '2' of model 'wine-premium-classifier'.
+Registered model 'wine-premium-classifier' already exists. Creating a new version of this model...
+2026/12/08 06:25:44 WARNING mlflow.tracking._model_registry.fluent: Run with id 7f88b79b2844474c8529e4d591d3b7e1 has no artifacts at artifact path 'model', registering model based on models:/m-62fde8815ce84b9591baeee0765b982d instead
+2026/12/08 06:25:44 INFO mlflow.store.model_registry.abstract_store: Waiting up to 300 seconds for model version to finish creation. Model name: wine-premium-classifier, version 3
+Created version '3' of model 'wine-premium-classifier'.
+logistic_regression: run f545272d registrado como versión 1
+random_forest: run 042fd59d registrado como versión 2
+hist_gradient_boosting: run 7f88b79b registrado como versión 3
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 f545272d98934c4a8288a165f34e78ae
+      2   champion          random_forest           0.5238                0.5 042fd59df7f94327a40520d69ed42baa
+      3 challenger hist_gradient_boosting           0.5195                0.5 7f88b79b2844474c8529e4d591d3b7e1
+
+## Idempotencia: registrar otra vez no crea versiones nuevas
+$ python -m wine.train.register register
+logistic_regression: el run f545272d ya es la versión 1
+random_forest: el run 042fd59d ya es la versión 2
+hist_gradient_boosting: el run 7f88b79b ya es la versión 3
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 f545272d98934c4a8288a165f34e78ae
+      2   champion          random_forest           0.5238                0.5 042fd59df7f94327a40520d69ed42baa
+      3 challenger hist_gradient_boosting           0.5195                0.5 7f88b79b2844474c8529e4d591d3b7e1
+
+## Carga por alias, como la API
+$ python -m wine.train.register check
+MODEL_URI   : models:/wine-premium-classifier@champion
+run de origen: 042fd59df7f94327a40520d69ed42baa
+entrada     : {'fixed_acidity': 8.0, 'volatile_acidity': 0.43, 'citric_acid': 0.36, 'residual_sugar': 2.3, 'chlorides': 0.075, 'free_sulfur_dioxide': 10.0, 'total_sulfur_dioxide': 48.0, 'density': 0.9976, 'ph': 3.34, 'sulphates': 0.46, 'alcohol': 9.4}
+predicción  : 0 (premium real: 0)
+
+## Promocion de la demo: challenger -> champion, y vuelta atras
+$ python -m wine.train.register promote
+champion: versión 2 -> versión 3; challenger: versión 2
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 f545272d98934c4a8288a165f34e78ae
+      2 challenger          random_forest           0.5238                0.5 042fd59df7f94327a40520d69ed42baa
+      3   champion hist_gradient_boosting           0.5195                0.5 7f88b79b2844474c8529e4d591d3b7e1
+
+$ python -m wine.train.register check
+MODEL_URI   : models:/wine-premium-classifier@champion
+run de origen: 7f88b79b2844474c8529e4d591d3b7e1
+entrada     : {'fixed_acidity': 8.0, 'volatile_acidity': 0.43, 'citric_acid': 0.36, 'residual_sugar': 2.3, 'chlorides': 0.075, 'free_sulfur_dioxide': 10.0, 'total_sulfur_dioxide': 48.0, 'density': 0.9976, 'ph': 3.34, 'sulphates': 0.46, 'alcohol': 9.4}
+predicción  : 0 (premium real: 0)
+
+$ python -m wine.train.register promote
+champion: versión 3 -> versión 2; challenger: versión 3
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 f545272d98934c4a8288a165f34e78ae
+      2   champion          random_forest           0.5238                0.5 042fd59df7f94327a40520d69ed42baa
+      3 challenger hist_gradient_boosting           0.5195                0.5 7f88b79b2844474c8529e4d591d3b7e1
+
+$ python -m wine.train.register list
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 f545272d98934c4a8288a165f34e78ae
+      2   champion          random_forest           0.5238                0.5 042fd59df7f94327a40520d69ed42baa
+      3 challenger hist_gradient_boosting           0.5195                0.5 7f88b79b2844474c8529e4d591d3b7e1
+

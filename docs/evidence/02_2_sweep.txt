@@ -1,0 +1,64 @@
+# Hito 2.2 - entrenamiento con 3 variantes
+# 2026-12-08 06:24:25 -0400
+
+$ PYTHONPATH=src MLFLOW_TRACKING_URI=http://localhost:5678 python -m wine.train.sweep
+[1/9] logistic_regression-C=0.1 -> run f545272d98934c4a8288a165f34e78ae
+[2/9] logistic_regression-C=1.0 -> run d1f15aacab674df3b28d40d50478d0cf
+[3/9] logistic_regression-C=10.0 -> run 5b2bfa3a44ec42a49453c02e1b412c5c
+[4/9] random_forest-class_weight=balanced-max_depth=6-n_estimators=200 -> run 042fd59df7f94327a40520d69ed42baa
+[5/9] random_forest-class_weight=balanced-max_depth=12-n_estimators=300 -> run 6668037116b541f0b97f55858af11be5
+[6/9] random_forest-class_weight=balanced_subsample-max_depth=None-n_estimators=300 -> run d1ac2da9010c4b38af51b23da47948fa
+[7/9] hist_gradient_boosting-class_weight=balanced-learning_rate=0.05-max_depth=3-max_iter=200 -> run c1b176b62e384ed98ac9bf2d3affaa67
+[8/9] hist_gradient_boosting-class_weight=balanced-learning_rate=0.1-max_depth=4-max_iter=100 -> run 7f88b79b2844474c8529e4d591d3b7e1
+[9/9] hist_gradient_boosting-class_weight=balanced-learning_rate=0.1-max_depth=None-max_iter=300 -> run d6b10c3a6ffd481081b1fd7ee019dab8
+
+Runs en 'wine-premium' por test_f1_premium (desc): 9
+  run_id                                                                                        run               variante  f1_premium  precision_premium  recall_premium  roc_auc  pr_auc  cv_f1_premium_mean
+042fd59d                           random_forest-class_weight=balanced-max_depth=6-n_estimators=200          random_forest      0.5238             0.4151          0.7097   0.8808  0.5644              0.5010
+7f88b79b    hist_gradient_boosting-class_weight=balanced-learning_rate=0.1-max_depth=4-max_iter=100 hist_gradient_boosting      0.5195             0.4348          0.6452   0.8550  0.4800              0.5323
+c1b176b6   hist_gradient_boosting-class_weight=balanced-learning_rate=0.05-max_depth=3-max_iter=200 hist_gradient_boosting      0.5122             0.4118          0.6774   0.8373  0.4536              0.5335
+5b2bfa3a                                                                 logistic_regression-C=10.0    logistic_regression      0.4948             0.3636          0.7742   0.8845  0.5115              0.5265
+f545272d                                                                  logistic_regression-C=0.1    logistic_regression      0.4948             0.3636          0.7742   0.8835  0.5090              0.5185
+66680371                          random_forest-class_weight=balanced-max_depth=12-n_estimators=300          random_forest      0.4923             0.4706          0.5161   0.8850  0.5400              0.5339
+d1f15aac                                                                  logistic_regression-C=1.0    logistic_regression      0.4898             0.3582          0.7742   0.8842  0.5123              0.5265
+d6b10c3a hist_gradient_boosting-class_weight=balanced-learning_rate=0.1-max_depth=None-max_iter=300 hist_gradient_boosting      0.4364             0.5000          0.3871   0.8426  0.4534              0.4813
+d1ac2da9              random_forest-class_weight=balanced_subsample-max_depth=None-n_estimators=300          random_forest      0.4091             0.6923          0.2903   0.8752  0.5056              0.3864
+
+## Reproducibilidad: la misma configuracion dos veces, sin escribir en MLflow
+$ PYTHONPATH=src python -m wine.train.train --family random_forest --param n_estimators=300 --param max_depth=12 --param class_weight=balanced --no-log > a.json
+$ PYTHONPATH=src python -m wine.train.train --family random_forest --param n_estimators=300 --param max_depth=12 --param class_weight=balanced --no-log > b.json
+$ diff a.json b.json && echo IDENTICAS
+IDENTICAS
+$ cat a.json
+{
+  "cv_balanced_accuracy_mean": 0.742312106918239,
+  "cv_balanced_accuracy_std": 0.030956526066747207,
+  "cv_f1_premium_mean": 0.5338670953091712,
+  "cv_f1_premium_std": 0.04935404739699805,
+  "cv_pr_auc_mean": 0.5891925887890224,
+  "cv_pr_auc_std": 0.07626577013241866,
+  "cv_precision_premium_mean": 0.5007359307359308,
+  "cv_precision_premium_std": 0.0587223652961844,
+  "cv_recall_premium_mean": 0.5760000000000001,
+  "cv_recall_premium_std": 0.059866518188383074,
+  "cv_roc_auc_mean": 0.8759610062893082,
+  "cv_roc_auc_std": 0.03550249278554368,
+  "test_balanced_accuracy": 0.7130645161290323,
+  "test_f1_premium": 0.49230769230769234,
+  "test_pr_auc": 0.5399911192332678,
+  "test_precision_premium": 0.47058823529411764,
+  "test_recall_premium": 0.5161290322580645,
+  "test_roc_auc": 0.885
+}
+
+$ pytest tests/test_train.py -v
+============================= test session starts ==============================
+platform darwin -- Python 3.14.5, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/christian/vino
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collected 13 items
+
+tests/test_train.py .............                                        [100%]
+
+============================== 13 passed in 3.61s ==============================

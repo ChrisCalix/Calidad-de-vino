@@ -31,23 +31,31 @@ FEATURES: list[str] = [
     "free_sulfur_dioxide",
     "total_sulfur_dioxide",
     "density",
-    "pH",
+    "ph",
     "sulphates",
     "alcohol",
 ]
 QUALITY_COLUMN = "quality"
-TARGET = "is_premium"
+TARGET = "premium"
 # Un vino es "premium" si su nota de calidad es >= este umbral.
 PREMIUM_THRESHOLD = 7
+# Fracción de tintos que se aparta primero como lote de monitoreo sin drift.
+MONITOR_SIZE = 0.15
+# Fracción del resto que va a test.
 TEST_SIZE = 0.2
+CV_FOLDS = 5
+# Umbral de probabilidad a partir del cual se predice premium.
+DECISION_THRESHOLD = 0.5
 
 # --- MLflow -----------------------------------------------------------------
 # En el host el servidor se publica en 5678; dentro de la red de compose/k8s
 # se sobreescribe con MLFLOW_TRACKING_URI (p. ej. http://mlflow:5000).
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5678")
 
-EXPERIMENT_DEV = "wine-premium-dev"
-EXPERIMENT_PROD = "wine-premium-prod"
+# Experimento único de entrenamiento: todos los runs comparables viven aquí.
+EXPERIMENT = "wine-premium"
+# La prueba de humo escribe aparte para no mezclarse con los runs de entrenamiento.
+EXPERIMENT_SMOKE = "wine-premium-dev"
 
 MODEL_NAME = "wine-premium-classifier"
 ALIAS_CHAMPION = "champion"

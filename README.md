@@ -5,18 +5,19 @@ Proyecto para predecir si un vino es **premium** (nota de calidad ≥ 7) a parti
 
 ## Estado
 
-Etapa 1: esqueleto del proyecto y servidor MLflow. El entrenamiento, la API, el drift y
-Kubernetes llegan en etapas posteriores.
+Etapa 2: datos, entrenamiento y registro de modelos. Hay 9 runs comparables en el
+experimento `wine-premium` y 3 versiones de `wine-premium-classifier` con los aliases
+`champion` y `challenger`. La API, el drift y Kubernetes llegan en etapas posteriores.
 
 ## Requisitos
 
-- Python 3.12 (ver `.python-version`)
+- Python 3.14 (ver `.python-version`)
 - Docker con Compose v2
 
 ## Levantar el entorno
 
 ```bash
-python3.12 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 ```
@@ -26,10 +27,13 @@ Todas las versiones están fijadas con `==` y salen de `pip freeze` sobre un ent
 Comprobaciones rápidas:
 
 ```bash
-ruff check src tests api
-python -c "from src.wine import config; print(config.MODEL_URI)"
-pytest
+make lint
+PYTHONPATH=src python -c "from wine import config; print(config.MODEL_URI)"
+make test
 ```
+
+Los comandos `make` usan `.venv/bin/python` y ya fijan `PYTHONPATH=src` y
+`MLFLOW_TRACKING_URI=http://localhost:5678`.
 
 ## Servidor MLflow
 
@@ -56,6 +60,28 @@ MLFLOW_TRACKING_URI=http://localhost:5678 python scripts/mlflow_smoke.py
 Desde otro contenedor de la misma red de compose la URL es `http://mlflow:5000`; desde un
 pod de Kubernetes en Docker Desktop, `http://host.docker.internal:5678`.
 
+## Datos, entrenamiento y registro
+
+Con el servidor MLflow arriba, en este orden:
+
+```bash
+make data      # descarga los dos CSV de UCI y verifica su SHA-256
+make etl       # valida, deduplica, crea premium y genera los 4 conjuntos
+make sweep     # 9 runs en wine-premium: 3 variantes x 3 combinaciones
+make register  # una versión por variante; asigna champion y challenger
+make versions  # lista versiones con alias, run y métrica
+make promote   # challenger pasa a champion (y el champion anterior a challenger)
+```
+
+- Se entrena solo con tintos; los blancos quedan en `monitor_red_white.csv` como lote de
+  drift. Detalle de filas y tasas en [data/DATA_CARD.md](data/DATA_CARD.md).
+- Las variantes y sus hiperparámetros están en `experiments/sweep.yaml`.
+- Un solo run: `PYTHONPATH=src python -m wine.train.train --family random_forest --param n_estimators=200`.
+  Con `--no-log` calcula las métricas sin escribir en MLflow.
+- `make sweep` añade 9 runs cada vez que se ejecuta.
+- Los modelos se guardan con `mlflow.sklearn.log_model` en formato skops; no hay pickle ni
+  joblib en el repositorio.
+
 ## Estructura
 
 ```
@@ -71,7 +97,7 @@ scripts/        utilidades (mlflow_smoke.py)
 experiments/    configuraciones de experimentos
 tests/          pruebas
 data/raw/       datos crudos (no versionados)
-data/processed/ datos procesados
+data/processed/ checksums y estadísticas del ETL (los CSV procesados no se versionan)
 reports/        reportes generados
 docs/           guion de demo, defensa y evidencias
 ```

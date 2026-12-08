@@ -2,6 +2,10 @@
 data/raw/*
 !data/raw/.gitkeep
 
+# Datos procesados: se regeneran con `make data && make etl` a partir de los
+# crudos verificados por checksum. Sí se versionan checksums.json y etl_stats.json.
+data/processed/*.csv
+
 # MLflow local
 mlruns/
 mlflow_data/

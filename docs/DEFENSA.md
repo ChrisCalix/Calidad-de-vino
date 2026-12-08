@@ -84,3 +84,86 @@ cambiaría el `--backend-store-uri` por PostgreSQL sin tocar el código cliente.
 - SQLite no escala a muchos escritores simultáneos.
 - El servidor no tiene autenticación: sirve para desarrollo local, no para exponerlo.
 - El primer arranque depende de la red, porque instala mlflow al iniciar.
+
+# Preguntas de defensa — Etapa 2
+
+Cifras tomadas de `docs/evidence/02_1_etl.txt`, `02_2_sweep.txt` y `02_3_registry.txt`.
+
+## Datos
+
+**¿Por qué se entrena solo con tintos?**
+Porque los blancos se reservan como lote de drift real: tienen otra distribución
+fisicoquímica y otra tasa de premium (20,83 % frente a 13,54 % en tintos). Si se entrenara
+con ambos no quedaría un lote legítimo "de otro origen" para probar el detector de la
+etapa 6.
+
+**¿Por qué deduplicar antes de dividir?**
+El CSV de tintos trae 240 filas repetidas de 1.599. Si se divide primero, la misma fila
+puede caer en train y en test, y el modelo se evalúa con ejemplos que ya vio: la métrica
+sale inflada. Deduplicando antes, el solapamiento entre train, test y `monitor_green` es 0,
+y una prueba lo verifica.
+
+**¿Cómo sabes que los datos son los mismos en cada máquina?**
+`make data` compara el SHA-256 de cada CSV descargado con `data/processed/checksums.json`,
+que está versionado. Si UCI cambia un archivo, la descarga falla en vez de entrenar con
+otros datos. La partición usa `SEED = 42`, así que los cuatro conjuntos salen idénticos.
+
+**¿Qué pasa si llegan datos sucios?**
+El ETL falla con un error que dice qué columna y por qué: columnas faltantes o sobrantes,
+tipos no numéricos, nulos, valores fuera de rango o una nota no entera. No corrige ni
+descarta en silencio.
+
+## Entrenamiento
+
+**¿Por qué F1 de la clase premium y no accuracy?**
+Solo el 13,5 % de los tintos es premium. Un modelo que siempre responda "no premium"
+tendría cerca de 86,5 % de accuracy y no serviría para nada. F1 de la clase premium combina
+precisión y recall de la clase que interesa y castiga ese atajo.
+
+**¿Por qué los 9 runs son comparables?**
+Todos usan los mismos `train.csv` y `test.csv`, la misma semilla, los mismos 5 folds
+estratificados y el mismo umbral 0,5. Lo único que cambia es la familia y sus
+hiperparámetros, que quedan registrados como parámetros del run.
+
+**¿Cómo demuestras que el entrenamiento es reproducible?**
+Ejecutando dos veces la misma configuración y comparando las 18 métricas con `diff`: salen
+idénticas. Además hay una prueba que lo comprueba para las tres familias.
+
+**¿Qué guarda cada run además de las métricas?**
+Los parámetros, el commit de git y el responsable como tags, los datasets de train y test
+con su huella (`log_input`), la matriz de confusión y las curvas ROC y PR,
+`baseline_stats.json` con las estadísticas del train, y el modelo con su firma y un ejemplo
+de entrada.
+
+**¿Por qué el modelo no se guarda con pickle?**
+Un archivo pickle puede ejecutar código al cargarse. El modelo se guarda con
+`mlflow.sklearn.log_model` en formato skops, que solo reconstruye tipos declarados como
+confiables. La lista de tipos queda escrita en los metadatos del modelo, así que quien lo
+carga no tiene que configurar nada.
+
+## Registry
+
+**¿Qué diferencia hay entre run, versión y alias?**
+Un run es una ejecución de entrenamiento con sus parámetros, métricas y artefactos. Una
+versión es un modelo de un run concreto inscrito en el Registry con un número que no
+cambia. Un alias (`champion`, `challenger`) es una etiqueta movible que apunta a una
+versión. La API pide el alias, no el número.
+
+**¿Cómo se eligió el champion?**
+Se registró el mejor run de cada variante según `test_f1_premium`: versión 1 regresión
+logística (0,4948), versión 2 Random Forest (0,5238) y versión 3 HistGradientBoosting
+(0,5195). El alias `champion` apunta a la mayor, la versión 2, y `challenger` a la segunda,
+la versión 3.
+
+**¿Cómo se promueve un modelo y cómo se vuelve atrás?**
+Con `make promote`: el alias `champion` pasa a la versión challenger y el champion anterior
+queda como challenger. No se toca código ni se reconstruye nada. Volver atrás es ejecutar
+el mismo comando otra vez.
+
+## Límites conocidos de la etapa 2
+
+- Test tiene 31 vinos premium: la diferencia entre el champion (0,5238) y el challenger
+  (0,5195) es menor que el ruido esperable con tan pocos casos.
+- El umbral de decisión es 0,5 fijo; no se ajustó.
+- Los runs se entrenaron con cambios sin commitear: el tag `git_dirty` vale `true` y
+  `git_commit` apunta al último commit de `main`, no al código exacto que entrenó.
