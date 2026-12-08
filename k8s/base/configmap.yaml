@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wine-api-config
+  namespace: wine-mlops
+  labels:
+    app: wine-api
+data:
+  # MLflow corre en el host (docker compose, puerto 5678). Desde un pod, el host de
+  # Docker Desktop se alcanza con host.docker.internal.
+  MLFLOW_TRACKING_URI: "http://host.docker.internal:5678"
+  # Siempre el alias: mover champion en el Registry y reiniciar los pods cambia el
+  # modelo servido sin tocar la imagen ni este manifiesto.
+  MODEL_URI: "models:/wine-premium-classifier@champion"

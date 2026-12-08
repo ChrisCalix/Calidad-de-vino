@@ -1,0 +1,104 @@
+# scripts/demo_hpa.sh 150 8
+# 2026-12-08 07:40:39 -0400
+
+[07:40:39] ── Comprobaciones previas ──
+[07:40:39] contexto de kubectl: docker-desktop
+[07:40:39] metrics-server devuelve métricas
+[07:40:39] MLflow sano; champion = versión 2 de wine-premium-classifier
+[07:40:39] 2 pods Ready (mínimo del HPA)
+[07:40:55] el HPA lee la CPU: 12% (objetivo 60%)
+[07:40:57] memoria suficiente: hacen falta 640Mi y hay 792Mi libres
+           real 792Mi = VM 3918Mi - nodos 1544Mi - otros contenedores 1582Mi; planificador 3156Mi
+
+[07:40:57] ── Subida: carga de 150 s con 8 hilos ──
+[07:40:57] Job de carga creado: job.batch/wine-load-rcw7n (imagen wine-api:local-d7da047cd0fb)
+  El HPA puede subir como mucho 1 pods cada 30 s, hasta 3 réplicas.
+  La primera subida tarda de 30 a 60 s: metrics-server mide cada 15 s y el HPA decide cada 15 s.
+
+  07:40:57  cpu=  12% / 60%   actuales=2  deseadas=2  ready=2   carga en curso (0 s)
+  07:41:03  cpu=  12% / 60%   actuales=2  deseadas=2  ready=2   carga en curso (5 s)
+  07:41:08  cpu=  12% / 60%   actuales=2  deseadas=2  ready=2   carga en curso (11 s)
+  07:41:13  cpu=  19% / 60%   actuales=2  deseadas=2  ready=2   carga en curso (16 s)
+  07:41:18  cpu=  19% / 60%   actuales=2  deseadas=2  ready=2   carga en curso (21 s)
+  07:41:24  cpu= 170% / 60%   actuales=2  deseadas=3  ready=2   carga en curso (27 s)
+  07:41:29  cpu= 170% / 60%   actuales=2  deseadas=3  ready=2   carga en curso (32 s)
+  07:41:35  cpu= 170% / 60%   actuales=2  deseadas=3  ready=2   carga en curso (38 s)
+  07:41:40  cpu= 124% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (43 s)
+  07:41:46  cpu= 124% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (49 s)
+  07:41:51  cpu= 124% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (54 s)
+  07:41:57  cpu= 134% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (60 s)
+  07:42:02  cpu= 134% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (65 s)
+  07:42:07  cpu= 134% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (70 s)
+  07:42:13  cpu= 122% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (76 s)
+  07:42:18  cpu= 122% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (81 s)
+  07:42:24  cpu= 122% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (86 s)
+  07:42:29  cpu= 147% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (92 s)
+  07:42:34  cpu= 147% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (97 s)
+  07:42:40  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (103 s)
+  07:42:45  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (108 s)
+  07:42:51  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (114 s)
+  07:42:56  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (119 s)
+  07:43:02  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (125 s)
+  07:43:07  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (130 s)
+  07:43:13  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (136 s)
+  07:43:18  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (141 s)
+  07:43:24  cpu= 104% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (146 s)
+  07:43:29  cpu= 103% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (152 s)
+  07:43:35  cpu= 103% / 60%   actuales=3  deseadas=3  ready=3   carga en curso (158 s)
+
+$ kubectl -n wine-mlops logs job.batch/wine-load-rcw7n
+  carga: 8 hilos durante 150 s contra http://wine-api.wine-mlops.svc.cluster.local:8080/predict
+    t=  15s ok=765 fallidas=0 ritmo=51.0 pet/s
+    t=  30s ok=1118 fallidas=0 ritmo=37.3 pet/s
+    t=  45s ok=1571 fallidas=0 ritmo=34.9 pet/s
+    t=  60s ok=2207 fallidas=0 ritmo=36.8 pet/s
+    t=  75s ok=3466 fallidas=0 ritmo=46.2 pet/s
+    t=  90s ok=4605 fallidas=0 ritmo=51.2 pet/s
+    t= 105s ok=5158 fallidas=0 ritmo=49.1 pet/s
+    t= 120s ok=5797 fallidas=0 ritmo=48.3 pet/s
+    t= 135s ok=6320 fallidas=0 ritmo=46.8 pet/s
+    t= 150s ok=6846 fallidas=0 ritmo=45.6 pet/s
+  carga terminada: 6854 peticiones, 0 fallidas
+
+[07:43:36] SUBIDA: el HPA llegó a 3 réplicas (mínimo 2, máximo 3)
+
+[07:43:36] ── Bajada: de 3 a 2 réplicas ──
+  La bajada es lenta A PROPÓSITO; no es que el HPA no reduzca:
+   - ~45 s hasta que la CPU medida refleja que la carga terminó;
+   - 60 s de ventana de estabilización (la recomendación debe mantenerse);
+   - después baja 1 pod cada 30 s: 1 pasos de 3 a 2;
+   - cada pod que sale tarda unos segundos más en terminar (preStop).
+  Tiempo esperado: unos 135 s. Se espera como máximo 600 s.
+
+  07:43:36  cpu= 103% / 60%   actuales=3  deseadas=3  ready=3   bajando (0 s)
+  07:43:42  cpu=  99% / 60%   actuales=3  deseadas=3  ready=3   bajando (6 s)
+  07:43:48  cpu=  99% / 60%   actuales=3  deseadas=3  ready=3   bajando (11 s)
+  07:43:53  cpu=  99% / 60%   actuales=3  deseadas=3  ready=3   bajando (17 s)
+  07:43:58  cpu=  21% / 60%   actuales=3  deseadas=3  ready=3   bajando (22 s)
+  07:44:04  cpu=  21% / 60%   actuales=3  deseadas=3  ready=3   bajando (28 s)
+  07:44:09  cpu=  21% / 60%   actuales=3  deseadas=3  ready=3   bajando (33 s)
+  07:44:14  cpu=   9% / 60%   actuales=3  deseadas=3  ready=3   bajando (38 s)
+  07:44:20  cpu=   9% / 60%   actuales=3  deseadas=3  ready=3   bajando (43 s)
+  07:44:25  cpu=   9% / 60%   actuales=3  deseadas=3  ready=3   bajando (49 s)
+  07:44:30  cpu=   2% / 60%   actuales=3  deseadas=3  ready=3   bajando (54 s)
+  07:44:36  cpu=   2% / 60%   actuales=3  deseadas=3  ready=3   bajando (59 s)
+  07:44:41  cpu=   3% / 60%   actuales=3  deseadas=2  ready=2   bajando (65 s)
+  07:44:46  cpu=   3% / 60%   actuales=3  deseadas=2  ready=2   bajando (70 s)
+  07:44:52  cpu=   3% / 60%   actuales=3  deseadas=2  ready=2   bajando (76 s)
+
+[07:44:52] BAJADA: de vuelta en 2 réplicas tras 76 s (estimado: 135 s)
+
+$ kubectl -n wine-mlops describe hpa wine-api   (eventos)
+Events:
+  Type    Reason             Age    From                       Message
+  ----    ------             ----   ----                       -------
+  Normal  SuccessfulRescale  3m28s  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  11s    horizontal-pod-autoscaler  New size: 2; reason: All metrics below target
+
+$ kubectl -n wine-mlops get pods -l app=wine-api
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-9mrkb   1/1     Running   0          5m36s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          6m26s
+
+Mínimo 2, máximo alcanzado 3, réplicas al terminar 2.
+RESULTADO: OK

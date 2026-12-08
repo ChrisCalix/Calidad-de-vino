@@ -1,0 +1,37 @@
+# scripts/demo_k8s.sh balanceo
+# 2026-12-08 07:39:10 -0400
+
+[07:39:10] contexto de kubectl: docker-desktop
+[07:39:10] 20 peticiones a http://localhost:8080/model-info, una conexión nueva por petición
+   1  served_by=wine-api-6d7d7d5d64-cnqgv
+   2  served_by=wine-api-6d7d7d5d64-cnqgv
+   3  served_by=wine-api-6d7d7d5d64-cnqgv
+   4  served_by=wine-api-6d7d7d5d64-rwwvk
+   5  served_by=wine-api-6d7d7d5d64-cnqgv
+   6  served_by=wine-api-6d7d7d5d64-cnqgv
+   7  served_by=wine-api-6d7d7d5d64-cnqgv
+   8  served_by=wine-api-6d7d7d5d64-cnqgv
+   9  served_by=wine-api-6d7d7d5d64-cnqgv
+  10  served_by=wine-api-6d7d7d5d64-rwwvk
+  11  served_by=wine-api-6d7d7d5d64-rwwvk
+  12  served_by=wine-api-6d7d7d5d64-rwwvk
+  13  served_by=wine-api-6d7d7d5d64-rwwvk
+  14  served_by=wine-api-6d7d7d5d64-rwwvk
+  15  served_by=wine-api-6d7d7d5d64-rwwvk
+  16  served_by=wine-api-6d7d7d5d64-rwwvk
+  17  served_by=wine-api-6d7d7d5d64-rwwvk
+  18  served_by=wine-api-6d7d7d5d64-rwwvk
+  19  served_by=wine-api-6d7d7d5d64-rwwvk
+  20  served_by=wine-api-6d7d7d5d64-rwwvk
+
+Peticiones por pod:
+   8 wine-api-6d7d7d5d64-cnqgv
+  12 wine-api-6d7d7d5d64-rwwvk
+
+$ kubectl -n wine-mlops get pods -l app=wine-api -o wide
+NAME                        READY   STATUS    RESTARTS   AGE   IP            NODE             NOMINATED NODE   READINESS GATES
+wine-api-6d7d7d5d64-cnqgv   1/1     Running   0          45s   10.244.1.19   desktop-worker   <none>           <none>
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          45s   10.244.1.18   desktop-worker   <none>           <none>
+
+Valores distintos de served_by: 2 (criterio: >= 2). Sin respuesta: 0 (criterio: 0).
+RESULTADO: OK

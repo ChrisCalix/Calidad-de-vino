@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wine-api
+  namespace: wine-mlops
+  labels:
+    app: wine-api
+spec:
+  # LoadBalancer y no NodePort: en Docker Desktop con nodos kind los nodos son
+  # contenedores y sus NodePort no se alcanzan desde macOS. El LoadBalancer sí se
+  # publica en localhost:8080.
+  # URL interna para otros pods: http://wine-api.wine-mlops.svc.cluster.local:8080
+  type: LoadBalancer
+  selector:
+    app: wine-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

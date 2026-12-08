@@ -5,15 +5,16 @@ Proyecto para predecir si un vino es **premium** (nota de calidad ≥ 7) a parti
 
 ## Estado
 
-Etapa 3: API de predicción en Docker. `docker compose up -d --build` levanta MLflow y la
-API; la API descarga del Registry la versión que tenga el alias `champion`. Antes hacen
-falta los runs y las versiones de la etapa 2 (9 runs en `wine-premium` y 3 versiones de
-`wine-premium-classifier`). El drift y Kubernetes llegan en etapas posteriores.
+Etapa 4: la API corre en el Kubernetes de Docker Desktop con 2 réplicas, balanceo,
+autorreparación y autoescalado (HPA). `scripts/k8s_up.sh` lo despliega todo; antes hacen
+falta MLflow arriba con el alias `champion` (etapa 2) y la imagen `wine-api:local`
+(etapa 3). El drift y la UI llegan en etapas posteriores.
 
 ## Requisitos
 
 - Python 3.14 (ver `.python-version`)
 - Docker con Compose v2
+- Docker Desktop con Kubernetes activado (contexto `docker-desktop`) y `kubectl`
 
 ## Levantar el entorno
 
@@ -109,6 +110,28 @@ curl -s http://localhost:8000/model-info
 - Cuerpos de ejemplo en [docs/examples/](docs/examples/); documentación interactiva en
   <http://localhost:8000/docs>.
 
+## Kubernetes
+
+Con MLflow arriba, el alias `champion` asignado y la imagen construida
+(`docker compose build api`):
+
+```bash
+scripts/k8s_up.sh                       # metrics-server, namespace, API, Service y HPA
+curl -s http://localhost:8080/model-info
+scripts/demo_k8s.sh balanceo            # 20 peticiones repartidas entre pods
+scripts/demo_k8s.sh autorreparacion     # borra un pod bajo tráfico: 0 peticiones fallidas
+scripts/demo_k8s.sh escalado            # 2 -> 4 -> 2 con kubectl scale
+scripts/demo_hpa.sh                     # carga, subida del HPA y vuelta al mínimo
+```
+
+- Namespace `wine-mlops`, Deployment y Service `wine-api`. Desde el host:
+  <http://localhost:8080>; desde otros pods:
+  `http://wine-api.wine-mlops.svc.cluster.local:8080`.
+- Cada script termina con `RESULTADO: OK` o `RESULTADO: FALLA` y guarda su salida en
+  `docs/evidence/04_*.txt`.
+- El orden de la demostración, los tiempos y qué hacer si algo falla están en
+  [docs/K8S_DEMO.md](docs/K8S_DEMO.md).
+
 ## Estructura
 
 ```
@@ -119,8 +142,8 @@ src/wine/
   drift/        detección de drift
 api/            servicio FastAPI de predicción
 ui/             interfaz
-k8s/            manifiestos de Kubernetes
-scripts/        utilidades (mlflow_smoke.py)
+k8s/            manifiestos: base/, hpa/, metrics-server/ y load/ (Job de carga)
+scripts/        k8s_up.sh, demo_k8s.sh, demo_hpa.sh, k8s_load.sh y mlflow_smoke.py
 experiments/    configuraciones de experimentos
 tests/          pruebas
 data/raw/       datos crudos (no versionados)
@@ -132,5 +155,6 @@ docs/           guion de demo, defensa y evidencias
 ## Documentación
 
 - [docs/MLFLOW_DEMO.md](docs/MLFLOW_DEMO.md): guion para mostrar la UI de MLflow en vivo.
+- [docs/K8S_DEMO.md](docs/K8S_DEMO.md): orden y tiempos de la demostración en Kubernetes.
 - [docs/DEFENSA.md](docs/DEFENSA.md): preguntas de defensa y sus respuestas.
 - [docs/evidence/](docs/evidence/): salidas guardadas de las verificaciones.

@@ -229,3 +229,74 @@ alrededor de un segundo y sin red.
   uvicorn local coinciden para los ejemplos de tintos y blancos.
 - La imagen instala todo `requirements.txt`, incluido el servidor de MLflow que la API no
   usa; la construcción en frío tardó unos 10 minutos.
+
+# Preguntas de defensa — Etapa 4
+
+Cifras y salidas tomadas de `docs/evidence/04_a_k8s_up.txt`, `04_balanceo.txt`,
+`04_autorreparacion.txt`, `04_escalado.txt`, `04_hpa.txt`, `04_hpa_segunda_corrida.txt`,
+`04_autorreparacion_con_carga.txt` y `04_f_describe_hpa.txt`.
+
+## Kubernetes y autoescalado
+
+**¿Cómo calcula el HPA cuántas réplicas quiere?**
+`deseadas = techo(actuales × uso medio / objetivo)`. El uso es CPU consumida dividida por
+el request de CPU de cada pod. En `04_hpa.txt`, con 2 réplicas al 170 % y un objetivo del
+60 %, la cuenta da `techo(2 × 170 / 60) = 6`; el HPA lo recorta a `maxReplicas: 3` y la
+política de subida solo permite 1 pod cada 30 s.
+
+**¿Por qué el HPA necesita requests de CPU y metrics-server?**
+El objetivo es un porcentaje *del request*: sin request no hay denominador y el HPA
+muestra `cpu: <unknown>`. Y el consumo lo publica metrics-server, que lo lee de cada
+kubelet; sin él tampoco hay numerador. `k8s_up.sh` instala metrics-server y no continúa
+hasta que `kubectl top pods` devuelve valores.
+
+**¿Por qué la bajada es más lenta que la subida?**
+Está configurado así en `behavior`. Subir tarde cuesta peticiones lentas; bajar pronto
+cuesta volver a subir si la carga regresa. La subida no tiene ventana de espera; la bajada
+exige que la recomendación se mantenga 60 s y retira 1 pod cada 30 s. En las dos corridas
+la subida se pidió a los 27 y 32 s de empezar la carga y la bajada llegó a los 76 y 81 s de terminarla.
+
+**¿Qué pasa si hago `kubectl scale` con el HPA activo?**
+Dura unos segundos: en su siguiente ciclo (cada 15 s) el HPA recalcula y vuelve a poner
+su número. Por eso `demo_k8s.sh escalado` retira el HPA, hace 2 → 4 → 2 y lo repone al
+terminar. Lo mismo pasaría al reaplicar un Deployment con `replicas: 2`: `k8s_up.sh`
+conserva el valor vivo.
+
+**¿En qué se diferencian la autorreparación y el autoescalado?**
+La autorreparación es del ReplicaSet: mantiene el número de pods que el Deployment pide
+y, si uno desaparece, crea otro. No mira la carga. El autoescalado es del HPA: cambia ese
+número según la CPU. Son capas distintas y conviven: en `04_autorreparacion_con_carga.txt`
+se borra un pod con el HPA pidiendo 3 réplicas bajo carga y el ReplicaSet repone hasta 3,
+no hasta 2, con 0 peticiones fallidas.
+
+**¿Por qué no se pierde ninguna petición al borrar un pod?**
+Por tres cosas: hay al menos otra réplica Ready; el pod borrado sale de los endpoints del
+Service de inmediato; y el `preStop` de 5 s lo mantiene atendiendo mientras el balanceador
+deja de enviarle tráfico. En `04_autorreparacion.txt` son 156 peticiones y 0 fallidas, y
+las réplicas deseadas se recuperan en 16 s.
+
+**¿Por qué `maxReplicas` es 3 y no más?**
+Por la memoria real. En Docker Desktop los nodos y MLflow comparten una VM de 3.918 Mi;
+con 2 réplicas quedaban 792 Mi libres, y una réplica más (límite de 512 Mi) y el pod de
+carga (128 Mi) suman 640 Mi. Con `maxReplicas: 5` la VM se quedó sin memoria en la primera
+prueba: reinicios por liveness y el plano de control en `CrashLoopBackOff`. El detalle
+está en `docs/K8S_DEMO.md`.
+
+**¿Por qué se despliega `wine-api:local-<id>` y no `wine-api:local`?**
+El nodo guarda en caché cada etiqueta que descarga. En esta máquina tenía un
+`wine-api:local` de la versión anterior del proyecto y con `IfNotPresent` lo habría
+seguido usando. Una etiqueta derivada del ID de la imagen garantiza que el pod corre el
+código recién construido, y el Job de carga lee esa misma imagen del Deployment.
+
+## Límites conocidos de la etapa 4
+
+- El autoescalado solo llega a 3 réplicas: lo limita la memoria de Docker Desktop
+  (3,8 GiB), de la que MLflow ocupa cerca de 1,5 GiB.
+- Un solo nodo de trabajo: si cae el nodo, caen todas las réplicas.
+- Si MLflow no responde, los pods nuevos no quedan Ready. Los que ya tienen el modelo en
+  memoria siguen sirviendo.
+- `served_by` es el nombre del pod porque la API usa el hostname del contenedor, que en
+  Kubernetes coincide con él. La variable `POD_NAME` está definida en el Deployment, pero
+  la API todavía no la lee.
+- La secuencia completa de verificación (a–f) pasó una vez tras fijar `maxReplicas: 3`;
+  `demo_hpa.sh` pasó dos veces seguidas dentro de ella.

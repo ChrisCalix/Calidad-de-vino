@@ -1,0 +1,51 @@
+# Plantilla del Job de carga. No se aplica con kubectl apply: scripts/k8s_load.sh
+# sustituye los marcadores __...__ y lo crea con kubectl create. Con generateName cada
+# corrida es un Job nuevo (un nombre fijo respondería "unchanged" y no generaría carga).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: wine-load-
+  namespace: wine-mlops
+  labels:
+    app: wine-load
+spec:
+  backoffLimit: 0
+  # Duración pedida más un margen; pasado ese tiempo Kubernetes lo detiene.
+  activeDeadlineSeconds: __LIMITE__
+  # Los Jobs terminados se borran solos a los 10 minutos.
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        # Distinta de app=wine-api: el Service no debe enviarle tráfico.
+        app: wine-load
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: load
+          # La misma imagen que el Deployment tiene en ese momento: ya está en el nodo.
+          image: __IMAGEN__
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/load/load.py"]
+          env:
+            - name: LOAD_URL
+              value: "http://wine-api.wine-mlops.svc.cluster.local:8080/predict"
+            - name: LOAD_SECONDS
+              value: "__DURACION__"
+            - name: LOAD_THREADS
+              value: "__HILOS__"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /load
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: wine-load-script

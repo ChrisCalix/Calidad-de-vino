@@ -1,0 +1,37 @@
+# Verificación (f): eventos SuccessfulRescale de subida y de bajada
+# 2026-12-08 07:54:26 -0400
+
+$ kubectl -n wine-mlops describe hpa wine-api
+Name:                                                  wine-api
+Namespace:                                             wine-mlops
+Labels:                                                app=wine-api
+Annotations:                                           <none>
+CreationTimestamp:                                     Tue, 08 Dec 2026 07:40:38 -0400
+Reference:                                             Deployment/wine-api
+Metrics:                                               ( current / target )
+  resource cpu on pods  (as a percentage of request):  4% (12m) / 60%
+Min replicas:                                          2
+Max replicas:                                          3
+Behavior:
+  Scale Up:
+    Stabilization Window: 0 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Pods  Value: 1  Period: 30 seconds
+  Scale Down:
+    Stabilization Window: 60 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Pods  Value: 1  Period: 30 seconds
+Deployment pods:    3 current / 2 desired
+Conditions:
+  Type            Status  Reason            Message
+  ----            ------  ------            -------
+  AbleToScale     True    SucceededRescale  the HPA controller was able to update the target scale to 2
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  ScalingLimited  True    TooFewReplicas    the desired replica count is less than the minimum replica count
+Events:
+  Type    Reason             Age                  From                       Message
+  ----    ------             ----                 ----                       -------
+  Normal  SuccessfulRescale  4m57s (x3 over 13m)  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  9s (x3 over 9m45s)   horizontal-pod-autoscaler  New size: 2; reason: All metrics below target

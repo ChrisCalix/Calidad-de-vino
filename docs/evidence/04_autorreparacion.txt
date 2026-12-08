@@ -1,0 +1,33 @@
+# scripts/demo_k8s.sh autorreparacion
+# 2026-12-08 07:39:11 -0400
+
+[07:39:11] contexto de kubectl: docker-desktop
+[07:39:11] hay un HPA activo: las réplicas deseadas pueden cambiar durante la prueba
+NAME       REFERENCE             TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+wine-api   Deployment/wine-api   cpu: 4%/60%   2         3         2          32s
+$ kubectl -n wine-mlops get pods -l app=wine-api
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-cnqgv   1/1     Running   0          45s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          45s
+
+[07:39:11] bucle de peticiones a http://localhost:8080/predict en marcha; 5 s de tráfico antes de borrar
+[07:39:16] borro el pod wine-api-6d7d7d5d64-cnqgv (réplicas deseadas ahora: 2)
+pod "wine-api-6d7d7d5d64-cnqgv" deleted from wine-mlops namespace
+  [07:39:16] deseadas=2 ready=1  pod borrado sigue existiendo=si
+  [07:39:19] deseadas=2 ready=1  pod borrado sigue existiendo=si
+  [07:39:21] deseadas=2 ready=1  pod borrado sigue existiendo=si
+  [07:39:23] deseadas=2 ready=1  pod borrado sigue existiendo=si
+  [07:39:25] deseadas=2 ready=1  pod borrado sigue existiendo=si
+  [07:39:28] deseadas=2 ready=1  pod borrado sigue existiendo=si
+  [07:39:30] deseadas=2 ready=1  pod borrado sigue existiendo=no
+  [07:39:32] deseadas=2 ready=2  pod borrado sigue existiendo=no
+[07:39:32] 5 s más de tráfico tras la recuperación
+
+$ kubectl -n wine-mlops get pods -l app=wine-api
+NAME                        READY   STATUS    RESTARTS   AGE
+wine-api-6d7d7d5d64-9mrkb   1/1     Running   0          21s
+wine-api-6d7d7d5d64-rwwvk   1/1     Running   0          71s
+
+Tiempo hasta recuperar las réplicas deseadas: 16 s
+Peticiones totales: 156. Fallidas: 0 (criterio: 0).
+RESULTADO: OK
