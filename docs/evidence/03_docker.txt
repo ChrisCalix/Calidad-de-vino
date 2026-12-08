@@ -1,0 +1,125 @@
+# Hito 3.2 - API en Docker, partiendo de cero
+# 2026-12-08 06:49:15 -0400
+
+$ docker compose down && docker compose up -d --build
+(salida resumida: se omiten las lineas de descarga de pip)
+ Container wine-mlflow Stopping 
+ Container wine-mlflow Stopped 
+ Container wine-mlflow Removing 
+ Container wine-mlflow Removed 
+ Network vino_default Removing 
+ Network vino_default Removed 
+ Image wine-api:local Building 
+#1 [internal] load local bake definitions
+#1 DONE 0.0s
+#2 [internal] load build definition from Dockerfile
+#2 DONE 0.0s
+#3 [internal] load metadata for docker.io/library/python:3.14-slim
+#3 DONE 2.8s
+#4 [internal] load .dockerignore
+#4 DONE 0.0s
+#5 [internal] load build context
+#5 DONE 0.0s
+#6 [1/7] FROM docker.io/library/python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+#6 DONE 3.7s
+#6 [1/7] FROM docker.io/library/python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+#6 DONE 4.0s
+#6 [1/7] FROM docker.io/library/python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+#6 DONE 4.0s
+#7 [2/7] WORKDIR /app
+#7 DONE 0.2s
+#8 [3/7] COPY requirements.txt .
+#8 DONE 0.0s
+#9 [4/7] RUN pip install --root-user-action=ignore -r requirements.txt
+#9 DONE 559.1s
+#10 [5/7] RUN useradd --create-home --uid 10001 app
+#10 DONE 0.3s
+#11 [6/7] COPY --chown=app:app src/ src/
+#11 DONE 0.0s
+#12 [7/7] COPY --chown=app:app api/ api/
+#12 DONE 0.0s
+#13 naming to docker.io/library/wine-api:local done
+#13 DONE 27.2s
+#14 DONE 0.0s
+ Image wine-api:local Built 
+ Network vino_default Creating 
+ Network vino_default Created 
+ Container wine-mlflow Creating 
+ Container wine-mlflow Created 
+ Container wine-api Creating 
+ Container wine-api Created 
+ Container wine-mlflow Starting 
+ Container wine-mlflow Started 
+ Container wine-mlflow Waiting 
+ Container wine-mlflow Healthy 
+ Container wine-api Starting 
+ Container wine-api Started 
+
+
+$ docker compose ps
+NAME          IMAGE              COMMAND                  SERVICE   CREATED              STATUS                        PORTS
+wine-api      wine-api:local     "uvicorn api.main:ap…"   api       About a minute ago   Up 29 seconds (healthy)       0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+wine-mlflow   python:3.12-slim   "sh -c 'pip install …"   mlflow    About a minute ago   Up About a minute (healthy)   0.0.0.0:5678->5000/tcp, [::]:5678->5000/tcp
+
+
+$ curl -f http://localhost:8000/ready
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100    18  100    18    0     0   2333      0 --:--:-- --:--:-- --:--:--  2571
+{"status":"ready"}
+
+$ curl -s -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/red_wine.json
+{"predictions":[{"premium":0,"probability_premium":0.028348512402472582},{"premium":1,"probability_premium":0.8715861255582626}],"model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","served_by":"48ebdd61ba19"}
+
+$ curl -s -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/white_wine.json
+{"predictions":[{"premium":0,"probability_premium":0.20980259119965003},{"premium":0,"probability_premium":0.3056320450397404}],"model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","served_by":"48ebdd61ba19"}
+
+$ curl -s http://localhost:8000/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","loaded_at":"2026-12-08T10:48:53.082313Z","served_by":"48ebdd61ba19"}
+
+$ curl -s http://localhost:8000/health
+{"status":"ok"}
+
+## /model-info coincide con el champion del Registry
+$ make versions 2>&1 | grep -v Matplotlib
+.venv/bin/python -m wine.train.register list
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 11a0b14569f54d33a194962cb0d3c29d
+      2   champion          random_forest           0.5238                0.5 84d2f0f6dab7414b9a64924e5c9f9dca
+      3 challenger hist_gradient_boosting           0.5195                0.5 3d6eef83ade7465f94f69f5bd5a56b8f
+
+
+## La imagen no contiene el modelo y no corre como root
+$ docker run --rm --entrypoint sh wine-api:local -c 'id; ls /app /app/src/wine; echo modelos en la imagen: $(find / -xdev \( -name "*.skops" -o -name "*.pkl" -o -name MLmodel \) -not -path "*/site-packages/*" 2>/dev/null | wc -l)'
+uid=10001(app) gid=10001(app) groups=10001(app)
+/app:
+api
+requirements.txt
+src
+
+/app/src/wine:
+__init__.py
+config.py
+data
+drift
+train
+modelos en la imagen: 0
+
+
+$ docker image inspect wine-api:local --format 'usuario={{.Config.User}} puertos={{.Config.ExposedPorts}} healthcheck={{.Config.Healthcheck.Test}}' | cut -c1-260
+usuario=app puertos=map[8000/tcp:{}] healthcheck=[CMD python -c import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)]
+
+
+$ docker compose logs api 2>&1 | grep -v 'GET /' | cut -c1-260
+wine-api  | INFO:     Started server process [1]
+wine-api  | INFO:     Waiting for application startup.
+wine-api  | INFO:     Application startup complete.
+wine-api  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+wine-api  | 2026/12/08 10:48:51 WARNING mlflow.pyfunc: The version of Python that the model was saved in, `Python 3.12.16`, differs from the version of Python that is currently running, `Python 3.14.10`, and may be incompatible
+wine-api  | INFO:     Modelo wine-premium-classifier versión 2 cargado
+wine-api  | INFO:     192.168.65.1:44594 - "POST /predict HTTP/1.1" 200 OK
+wine-api  | INFO:     192.168.65.1:39264 - "POST /predict HTTP/1.1" 200 OK
+
+

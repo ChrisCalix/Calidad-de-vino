@@ -1,0 +1,7 @@
+# Lista blanca: al contexto de build solo entra lo que la imagen necesita.
+*
+!requirements.txt
+!src/
+!api/
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,92 @@
+# Hito 3.3 - cambio de version sin reconstruir la imagen
+# 2026-12-08 06:49:22 -0400
+
+## Antes: champion = version 2
+$ docker inspect wine-api --format 'imagen={{.Image}} contenedor_creado={{.Created}} iniciado={{.State.StartedAt}}'
+imagen=sha256:6565ab4781cfd845d7f63a1758677d77d41db64797aba77fbebfbfe7fad9392b contenedor_creado=2026-12-08T10:47:35.517000002Z iniciado=2026-12-08T10:48:46.834073882Z
+
+
+$ curl -s http://localhost:8000/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","loaded_at":"2026-12-08T10:48:53.082313Z","served_by":"48ebdd61ba19"}
+
+## Se mueve el alias champion a la version 3 (solo el Registry cambia)
+$ make promote 2>&1 | grep -v Matplotlib
+.venv/bin/python -m wine.train.register promote
+champion: versión 2 -> versión 3; challenger: versión 2
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 11a0b14569f54d33a194962cb0d3c29d
+      2 challenger          random_forest           0.5238                0.5 84d2f0f6dab7414b9a64924e5c9f9dca
+      3   champion hist_gradient_boosting           0.5195                0.5 3d6eef83ade7465f94f69f5bd5a56b8f
+
+
+## Sin reiniciar, la API sigue sirviendo lo que cargo al arrancar
+$ curl -s http://localhost:8000/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","loaded_at":"2026-12-08T10:48:53.082313Z","served_by":"48ebdd61ba19"}
+
+## Reinicio del contenedor (no hay build)
+$ docker compose restart api
+ Container wine-api Restarting 
+ Container wine-api Started 
+
+
+(espera hasta /ready 200: 5s)
+
+$ curl -f http://localhost:8000/ready
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0100    18  100    18    0     0   3710      0 --:--:-- --:--:-- --:--:--  4500
+{"status":"ready"}
+
+$ curl -s http://localhost:8000/model-info
+{"model_name":"wine-premium-classifier","model_version":"3","model_alias":"champion","run_id":"3d6eef83ade7465f94f69f5bd5a56b8f","loaded_at":"2026-12-08T10:49:30.443659Z","served_by":"48ebdd61ba19"}
+
+$ curl -s -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/red_wine.json
+{"predictions":[{"premium":0,"probability_premium":0.010421080609681195},{"premium":1,"probability_premium":0.9171484379219771}],"model_version":"3","model_alias":"champion","run_id":"3d6eef83ade7465f94f69f5bd5a56b8f","served_by":"48ebdd61ba19"}
+
+$ docker inspect wine-api --format 'imagen={{.Image}} contenedor_creado={{.Created}} iniciado={{.State.StartedAt}}'
+imagen=sha256:6565ab4781cfd845d7f63a1758677d77d41db64797aba77fbebfbfe7fad9392b contenedor_creado=2026-12-08T10:47:35.517000002Z iniciado=2026-12-08T10:49:26.971966887Z
+
+
+## Vuelta atras: champion regresa a la version 2
+$ make promote 2>&1 | grep -v Matplotlib
+.venv/bin/python -m wine.train.register promote
+champion: versión 3 -> versión 2; challenger: versión 3
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 11a0b14569f54d33a194962cb0d3c29d
+      2   champion          random_forest           0.5238                0.5 84d2f0f6dab7414b9a64924e5c9f9dca
+      3 challenger hist_gradient_boosting           0.5195                0.5 3d6eef83ade7465f94f69f5bd5a56b8f
+
+
+$ docker compose restart api
+ Container wine-api Restarting 
+ Container wine-api Started 
+
+
+(espera hasta /ready 200: 4s)
+
+$ curl -s http://localhost:8000/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","loaded_at":"2026-12-08T10:49:38.284091Z","served_by":"48ebdd61ba19"}
+
+$ docker inspect wine-api --format 'imagen={{.Image}} contenedor_creado={{.Created}} iniciado={{.State.StartedAt}}'
+imagen=sha256:6565ab4781cfd845d7f63a1758677d77d41db64797aba77fbebfbfe7fad9392b contenedor_creado=2026-12-08T10:47:35.517000002Z iniciado=2026-12-08T10:49:35.05850496Z
+
+
+## Suite completa al cerrar la etapa (2026-12-08 06:50:08 -0400)
+$ make lint
+.venv/bin/python -m ruff check src tests api scripts
+All checks passed!
+
+$ make test
+.venv/bin/python -m pytest
+......................................................                   [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/sonic/vino/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+54 passed, 1 warning in 4.31s
