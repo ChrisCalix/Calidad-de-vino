@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deja la API desplegada en el Kubernetes de Docker Desktop, con metrics-server y HPA.
+# Deja la API desplegada en el Kubernetes de Docker Desktop, con metrics-server y HPA,
+# más wine-monitor y la interfaz web (http://localhost:8081).
 # Idempotente: se puede ejecutar con el namespace borrado o con todo ya desplegado.
 #
 #   scripts/k8s_up.sh
@@ -11,7 +12,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib_k8s.sh"
 
 paso() { echo; info "── $* ──"; }
 
-paso "1/7 Comprobaciones previas"
+paso "1/9 Comprobaciones previas"
 exigir_contexto
 exigir_mlflow
 
@@ -27,12 +28,12 @@ IMAGEN="wine-api:local-${ID_CORTO:0:12}"
 docker tag wine-api:local "$IMAGEN"
 info "imagen a desplegar: $IMAGEN"
 
-paso "2/7 metrics-server"
+paso "2/9 metrics-server"
 # kubectl apply -f k8s/ no es recursivo: cada carpeta se aplica de forma explícita.
 kc apply -f "$ROOT/k8s/metrics-server/"
 kc -n kube-system rollout status deployment/metrics-server --timeout=180s
 
-paso "3/7 Namespace y configuración"
+paso "3/9 Namespace y configuración"
 if [ "$(kc get ns "$NS" -o jsonpath='{.status.phase}' 2>/dev/null || true)" = "Terminating" ]; then
   info "el namespace $NS se está borrando; espero a que termine"
   kc wait --for=delete "namespace/$NS" --timeout=180s
@@ -40,7 +41,7 @@ fi
 kc apply -f "$ROOT/k8s/base/namespace.yaml"
 kc apply -f "$ROOT/k8s/base/configmap.yaml"
 
-paso "4/7 Deployment y Service"
+paso "4/9 Deployment y Service"
 # Si el Deployment ya existe se conserva su número de réplicas vivo: puede haberlo
 # fijado el HPA, y reaplicar "replicas: 2" pisaría su decisión.
 REPLICAS=2
@@ -58,7 +59,7 @@ fi
 echo "$MANIFIESTO" | kc apply -f -
 kc apply -f "$ROOT/k8s/base/service.yaml"
 
-paso "5/7 Rollout (cada pod descarga el modelo de MLflow antes de quedar Ready)"
+paso "5/9 Rollout (cada pod descarga el modelo de MLflow antes de quedar Ready)"
 if ! k rollout status "deployment/$APP" --timeout=300s; then
   error "el rollout no terminó en 300 s. Estado de los pods:"
   k get pods -l "app=$APP" -o wide
@@ -66,7 +67,7 @@ if ! k rollout status "deployment/$APP" --timeout=300s; then
   exit 1
 fi
 
-paso "6/7 HPA y métricas"
+paso "6/9 HPA y métricas"
 kc apply -f "$HPA_MANIFIESTO"
 info "espero a que kubectl top devuelva valores para los pods de la API"
 inicio=$SECONDS
@@ -92,7 +93,28 @@ until [ -n "$(cpu_hpa)" ]; do
   sleep 5
 done
 
-paso "7/7 Acceso desde el host"
+paso "7/9 wine-monitor (estado y acciones del clúster para la UI)"
+docker build -q -f "$ROOT/monitor/Dockerfile" -t wine-monitor:local "$ROOT" >/dev/null
+IMAGEN_MONITOR="$(etiqueta_unica wine-monitor:local)"
+info "imagen a desplegar: $IMAGEN_MONITOR"
+# El Job de carga que lanza el monitor monta load.py desde este ConfigMap. El monitor no
+# tiene permiso para crear ConfigMaps, así que se deja listo aquí.
+k create configmap wine-load-script --from-file=load.py="$ROOT/k8s/load/load.py" \
+  --dry-run=client -o yaml | k apply -f - >/dev/null
+kc apply -f "$ROOT/k8s/monitor/rbac.yaml"
+kc apply -f "$ROOT/k8s/monitor/service.yaml"
+sed "s|image: wine-monitor:local\$|image: $IMAGEN_MONITOR|" "$ROOT/k8s/monitor/deployment.yaml" | kc apply -f -
+k rollout status deployment/wine-monitor --timeout=120s
+
+paso "8/9 Interfaz web"
+docker build -q -t wine-ui:local "$ROOT/ui" >/dev/null
+IMAGEN_UI="$(etiqueta_unica wine-ui:local)"
+info "imagen a desplegar: $IMAGEN_UI"
+kc apply -f "$ROOT/k8s/ui/service.yaml"
+sed "s|image: wine-ui:local\$|image: $IMAGEN_UI|" "$ROOT/k8s/ui/deployment.yaml" | kc apply -f -
+k rollout status deployment/wine-ui --timeout=120s
+
+paso "9/9 Acceso desde el host"
 inicio=$SECONDS
 until [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "$API_URL/ready" || true)" = "200" ]; do
   if [ $((SECONDS - inicio)) -ge 120 ]; then
@@ -103,6 +125,19 @@ until [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "$API_URL/ready" || true)
   sleep 3
 done
 
+# La UI responde y llega, a través de nginx, a la API y al monitor del clúster.
+for ruta in /healthz /api/model-info /monitor/status; do
+  inicio=$SECONDS
+  until [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' "$UI_URL$ruta" || true)" = "200" ]; do
+    if [ $((SECONDS - inicio)) -ge 60 ]; then
+      error "$UI_URL$ruta no responde 200 tras 60 s."
+      k get pods -l 'app in (wine-ui, wine-monitor)'
+      exit 1
+    fi
+    sleep 3
+  done
+done
+
 echo
 info "── Resumen ──"
 k get all
@@ -111,6 +146,7 @@ echo "\$ curl -s $API_URL/model-info"
 curl -s -m 5 "$API_URL/model-info"
 echo
 echo
+echo "Interfaz web:          $UI_URL"
 echo "API desde el host:     $API_URL"
 echo "API desde otros pods:  http://$APP.$NS.svc.cluster.local:8080"
 echo "RESULTADO: OK"

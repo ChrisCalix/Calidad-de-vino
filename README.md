@@ -5,10 +5,12 @@ Proyecto para predecir si un vino es **premium** (nota de calidad ≥ 7) a parti
 
 ## Estado
 
-Etapa 4: la API corre en el Kubernetes de Docker Desktop con 2 réplicas, balanceo,
-autorreparación y autoescalado (HPA). `scripts/k8s_up.sh` lo despliega todo; antes hacen
-falta MLflow arriba con el alias `champion` (etapa 2) y la imagen `wine-api:local`
-(etapa 3). El drift y la UI llegan en etapas posteriores.
+Etapa 5: además de la API en Kubernetes (2 réplicas, balanceo, autorreparación y HPA), el
+clúster sirve una **interfaz web** en <http://localhost:8081> para predecir y para probar y
+monitorear el balanceador, la autorreparación y el autoescalado sin usar la terminal.
+`scripts/k8s_up.sh` lo despliega todo; antes hacen falta MLflow arriba con el alias
+`champion` (etapa 2) y la imagen `wine-api:local` (etapa 3). El drift llega en una etapa
+posterior.
 
 ## Requisitos
 
@@ -132,6 +134,30 @@ scripts/demo_hpa.sh                     # carga, subida del HPA y vuelta al mín
 - El orden de la demostración, los tiempos y qué hacer si algo falla están en
   [docs/K8S_DEMO.md](docs/K8S_DEMO.md).
 
+## Interfaz web
+
+`scripts/k8s_up.sh` construye y despliega también `wine-monitor` y la UI. Todo corre dentro
+del clúster; el navegador solo habla con el nginx de la UI:
+
+| Ruta | Destino dentro del clúster | Para qué |
+| --- | --- | --- |
+| `http://localhost:8081/` | pods `wine-ui` (nginx sin privilegios) | la página |
+| `/api/…` | Service `wine-api:8080` | predicciones (`/predict`, `/model-info`) |
+| `/monitor/…` | Service `wine-monitor:8000` (ClusterIP) | estado y acciones del clúster |
+
+- Pestañas **Predicción**, **Balanceador** (reparto por pod, tráfico continuo, eliminar un
+  pod) y **Autoescalado** (HPA en vivo, carga, escalado manual, eventos).
+- La **consola de ejecución** de la parte inferior muestra, para cada acción, la petición
+  HTTP del navegador, las llamadas a la API de Kubernetes que hizo `wine-monitor` y el
+  comando `kubectl` equivalente, copiable. «Descargar» guarda la sesión como JSON.
+- `wine-monitor` (FastAPI, [monitor/main.py](monitor/main.py)) usa una ServiceAccount con un
+  Role limitado al namespace `wine-mlops` ([k8s/monitor/rbac.yaml](k8s/monitor/rbac.yaml)).
+  No lleva login y por eso no se publica fuera del clúster.
+- Pruebas: `make test` (incluye `tests/test_monitor.py`) y `make test-ui`
+  (`node --test`; si no hay Node local usa la imagen `node:24-alpine`).
+- Desarrollo de la UI sin reconstruir la imagen: `python ui/dev_server.py` (ver su cabecera).
+- Guion de la demostración: [docs/UI_DEMO.md](docs/UI_DEMO.md).
+
 ## Estructura
 
 ```
@@ -141,8 +167,9 @@ src/wine/
   train/        entrenamiento y registro de modelos
   drift/        detección de drift
 api/            servicio FastAPI de predicción
-ui/             interfaz
-k8s/            manifiestos: base/, hpa/, metrics-server/ y load/ (Job de carga)
+monitor/        wine-monitor: estado y acciones del clúster para la UI (FastAPI)
+ui/             interfaz: static/ (HTML, CSS, módulos ES), nginx.conf, Dockerfile, tests/
+k8s/            manifiestos: base/, hpa/, metrics-server/, load/ (Job de carga), monitor/ y ui/
 scripts/        k8s_up.sh, demo_k8s.sh, demo_hpa.sh, k8s_load.sh y mlflow_smoke.py
 experiments/    configuraciones de experimentos
 tests/          pruebas
@@ -156,5 +183,6 @@ docs/           guion de demo, defensa y evidencias
 
 - [docs/MLFLOW_DEMO.md](docs/MLFLOW_DEMO.md): guion para mostrar la UI de MLflow en vivo.
 - [docs/K8S_DEMO.md](docs/K8S_DEMO.md): orden y tiempos de la demostración en Kubernetes.
+- [docs/UI_DEMO.md](docs/UI_DEMO.md): la misma demostración desde la interfaz web.
 - [docs/DEFENSA.md](docs/DEFENSA.md): preguntas de defensa y sus respuestas.
 - [docs/evidence/](docs/evidence/): salidas guardadas de las verificaciones.

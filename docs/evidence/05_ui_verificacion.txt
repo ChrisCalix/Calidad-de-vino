@@ -1,0 +1,185 @@
+ETAPA 5 — verificación obligatoria, pasada final sobre la versión definitiva
+Fecha: 2026-12-08 09:35:40 -04. Contexto: docker-desktop.
+Las líneas con $ son comandos ejecutados y su salida real. Las marcadas [UI] son valores
+leídos de la página http://localhost:8081 en el navegador durante esta pasada.
+
+== Pruebas ==
+$ pytest tests/test_monitor.py
+31 passed, 1 warning in 0.65s
+$ make test
+85 passed, 1 warning in 6.81s
+$ make test-ui   (node --test tests/*.test.mjs en node:24-alpine)
+ℹ tests 26
+ℹ pass 26
+ℹ fail 0
+
+== HITO 5.1: permisos de la ServiceAccount wine-monitor ==
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor list pods  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor delete pods  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor list events  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor get deployments  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor patch deployments --subresource=scale  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor patch deployments  ->  no
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor delete deployments  ->  no
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor create horizontalpodautoscalers  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor delete horizontalpodautoscalers  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor create jobs  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor delete jobs  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor list pods.metrics.k8s.io  ->  yes
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor get secrets  ->  no
+$ kubectl -n wine-mlops auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor get configmaps  ->  no
+$ kubectl -n default auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor list pods  ->  no
+$ kubectl -n kube-system auth can-i --as=system:serviceaccount:wine-mlops:wine-monitor get secrets  ->  no
+
+$ kubectl -n wine-mlops run tmp --rm -i --restart=Never --image=curlimages/curl -- curl -s http://wine-monitor:8000/monitor/status   (recortado a 400 caracteres)
+{"server_time":"2026-12-08T13:35:55.572354Z","namespace":"wine-mlops","deployment":{"name":"wine-api","image":"wine-api:local-752899e3398b","desired":2,"current":2,"ready":2,"available":2},"pods":[{"name":"wine-api-7795b6f954-gntsd","phase":"Running","status":"Running","ready":true,"restarts":0,"created_at":"2026-12-08T13:19:27Z","age_seconds":988,"node":"desktop-worker","cpu_millicores":13,"memor…
+
+$ kubectl -n wine-mlops get deploy,svc
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/wine-api       2/2     2            2           86m
+deployment.apps/wine-monitor   1/1     1            1           31m
+deployment.apps/wine-ui        2/2     2            2           24m
+
+NAME                   TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE
+service/wine-api       LoadBalancer   10.96.222.218   172.18.0.2    8080:31267/TCP   86m
+service/wine-monitor   ClusterIP      10.96.160.46    <none>        8000/TCP         31m
+service/wine-ui        LoadBalancer   10.96.160.218   172.18.0.8    8081:31950/TCP   24m
+
+== a. Sin API local: la UI sigue prediciendo ==
+$ docker compose stop api
+ Container wine-api Stopping 
+ Container wine-api Stopped 
+$ docker compose ps -a --format "{{.Service}} {{.State}}"
+api exited
+mlflow running
+$ pgrep -fl uvicorn
+(ningún proceso)
+$ curl -s -m 3 -o /dev/null -w "%{http_code}" http://localhost:8000/health
+000
+$ curl -s -X POST http://localhost:8081/api/predict -H "Content-Type: application/json" -d @docs/examples/red_wine.json
+{"predictions":[{"premium":0,"probability_premium":0.028348512402472582},{"premium":1,"probability_premium":0.8715861255582626}],"model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","served_by":"wine-api-7795b6f954-95mtk"}
+
+== b. La UI llega a la API y al monitor del clúster ==
+$ curl -s http://localhost:8081/api/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","loaded_at":"2026-12-08T13:19:47.310368Z","served_by":"wine-api-7795b6f954-gntsd"}
+$ curl -s http://localhost:8081/monitor/status
+{"server_time":"2026-12-08T13:36:01.178664Z","namespace":"wine-mlops","deployment":{"name":"wine-api","image":"wine-api:local-752899e3398b","desired":2,"current":2,"ready":2,"available":2},"pods":[{"name":"wine-api-7795b6f954-gntsd","phase":"Running","status":"Running","ready":true,"restarts":0,"created_at":"2026-12-08T13:19:27Z","age_seconds":994,"node":"desktop-worker","cpu_millicores":13,"memory_mi":244,"terminating":false,"pending_reason":null},{"name":"wine-api-7795b6f954-95mtk","phase":"Running","status":"Running","ready":true,"restarts":0,"created_at":"2026-12-08T13:32:31Z","age_seconds":210,"node":"desktop-worker2","cpu_millicores":11,"memory_mi":290,"terminating":false,"pending_reason":null}],"hpa":{"exists":true,"min_replicas":2,"max_replicas":3,"target_cpu_percent":60,"current_cpu_percent":4,"current_replicas":2,"desired_replicas":2,"last_scale_time":"2026-12-08T13:34:19Z","conditions":[{"type":"AbleToScale","status":"True","reason":"ScaleDownStabilized","message":"recent recommendations were higher than current one, applying the highest recent recommendation"},{"type":"ScalingActive","status":"True","reason":"ValidMetricFound","message":"the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)"},{"type":"ScalingLimited","status":"False","reason":"DesiredWithinRange","message":"the desired count is within the acceptable range"}],"behavior":{"scale_up":{"stabilization_window_seconds":0,"policies":[{"type":"Pods","value":1,"period_seconds":30}]},"scale_down":{"stabilization_window_seconds":60,"policies":[{"type":"Pods","value":1,"period_seconds":30}]}}},"load":{"active":false},"avisos":[],"limits":{"manual_replicas":{"min":2,"max":4},"load":{"duration_seconds":{"min":30,"max":600,"default":150},"threads":{"min":1,"max":16,"default":8},"parallelism":{"min":1,"max":2,"default":1}}},"trace":[{"verb":"GET","path":"/apis/apps/v1/namespaces/wine-mlops/deployments/wine-api","kubectl":"kubectl -n wine-mlops get deployment wine-api","status":200,"duration_ms":10.8},{"verb":"GET","path":"/api/v1/namespaces/wine-mlops/pods?labelSelector=app%3Dwine-api","kubectl":"kubectl -n wine-mlops get pods -l app=wine-api","status":200,"duration_ms":42.8},{"verb":"GET","path":"/apis/metrics.k8s.io/v1beta1/namespaces/wine-mlops/pods?labelSelector=app%3Dwine-api","kubectl":"kubectl -n wine-mlops top pods -l app=wine-api","status":200,"duration_ms":18.7},{"verb":"GET","path":"/apis/autoscaling/v2/namespaces/wine-mlops/horizontalpodautoscalers/wine-api","kubectl":"kubectl -n wine-mlops get hpa wine-api","status":200,"duration_ms":4.1},{"verb":"GET","path":"/apis/batch/v1/namespaces/wine-mlops/jobs?labelSelector=app%3Dwine-load","kubectl":"kubectl -n wine-mlops get jobs -l app=wine-load","status":200,"duration_ms":2.2}]}
+
+== c. Reparto entre pods (pestaña Balanceador) ==
+[UI] 100 peticiones, concurrencia 5 -> 100/100, 0 errores. wine-api-7795b6f954-95mtk: 51, wine-api-7795b6f954-gntsd: 49.
+[UI] «Balanceo OK: 2 pods distintos atendieron». Latencia media 186 ms, p95 378 ms.
+
+== d. Autorreparación con tráfico continuo ==
+Primer intento de esta pasada: 34 respuestas 502 durante la reposición. Causa: la VM de
+Docker Desktop tenía el swap lleno (1024/1024 MiB) tras compilar imágenes y ejecutar las
+pruebas de Node a la vez que el clúster; los procesos se congelaban ~10 s. No es un fallo
+de la UI. Se dejó asentar el clúster y se repitió sin builds en paralelo:
+[UI] Tráfico continuo (1 petición cada 200 ms), contadores a 0, «Eliminar» en wine-api-7795b6f954-95mtk.
+[UI] «Repuesto en 22.9 s: wine-api-7795b6f954-bnf7w sustituyó a wine-api-7795b6f954-95mtk.
+     Durante la reposición se enviaron 114 peticiones y fallaron 0.»
+[UI] Consola: Eliminar pod wine-api-7795b6f954-95mtk · DELETE /monitor/pods/wine-api-7795b6f954-95mtk -> 200 · 990 ms · 2 llamada(s) a Kubernetes
+
+Caso de error (pod borrado por fuera con kubectl mientras el diálogo estaba abierto):
+$ kubectl -n wine-mlops delete pod wine-api-7795b6f954-kqxkc --grace-period=0 --force
+pod "wine-api-7795b6f954-kqxkc" force deleted from wine-mlops namespace
+[UI] En rojo: «No se pudo eliminar wine-api-7795b6f954-kqxkc: Kubernetes respondió: pods "wine-api-7795b6f954-kqxkc" not found»
+[UI] Consola, en rojo: DELETE /monitor/pods/wine-api-7795b6f954-kqxkc -> 404 · 98 ms · 1 llamada(s) a Kubernetes
+
+== e. Autoescalado: dos ciclos seguidos, kubectl get hpa frente a la UI cada 10 s ==
+Carga por defecto: 150 s, 8 hilos, 1 pod (Jobs wine-load-mlmbd y wine-load-p97k2).
+-- Ciclo 1 --  [UI] «Subió de 2 a 3 y volvió a 2 en 4 min 7 s»  (05_ui_ciclo_hpa_1.json)
+09:44:10  kubectl get hpa: cpu 6%/60% replicas 2  |  UI: cpu 6%/60% actuales 2 deseadas 2 listas 2 carga sí  |  COINCIDE
+09:44:20  kubectl get hpa: cpu 6%/60% replicas 2  |  UI: cpu 6%/60% actuales 2 deseadas 2 listas 2 carga sí  |  COINCIDE
+09:44:31  kubectl get hpa: cpu 110%/60% replicas 2  |  UI: cpu 110%/60% actuales 2 deseadas 3 listas 2 carga sí  |  COINCIDE
+09:44:41  kubectl get hpa: cpu 130%/60% replicas 3  |  UI: cpu 130%/60% actuales 3 deseadas 3 listas 2 carga sí  |  COINCIDE
+09:44:51  kubectl get hpa: cpu 130%/60% replicas 3  |  UI: cpu 130%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:45:02  kubectl get hpa: cpu 139%/60% replicas 3  |  UI: cpu 139%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:45:12  kubectl get hpa: cpu 126%/60% replicas 3  |  UI: cpu 126%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:45:22  kubectl get hpa: cpu 126%/60% replicas 3  |  UI: cpu 126%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:45:33  kubectl get hpa: cpu 115%/60% replicas 3  |  UI: cpu 115%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:45:43  kubectl get hpa: cpu 124%/60% replicas 3  |  UI: cpu 124%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:45:53  kubectl get hpa: cpu 128%/60% replicas 3  |  UI: cpu 128%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:46:04  kubectl get hpa: cpu 128%/60% replicas 3  |  UI: cpu 128%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:46:14  kubectl get hpa: cpu 137%/60% replicas 3  |  UI: cpu 137%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:46:25  kubectl get hpa: cpu 142%/60% replicas 3  |  UI: cpu 142%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:46:35  kubectl get hpa: cpu 142%/60% replicas 3  |  UI: cpu 142%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:46:45  kubectl get hpa: cpu 135%/60% replicas 3  |  UI: cpu 135%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:46:55  kubectl get hpa: cpu 58%/60% replicas 3  |  UI: cpu 58%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:47:06  kubectl get hpa: cpu 58%/60% replicas 3  |  UI: cpu 58%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:47:16  kubectl get hpa: cpu 25%/60% replicas 3  |  UI: cpu 25%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:47:26  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:47:37  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:47:47  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:47:57  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 2 listas 2 carga no  |  COINCIDE
+09:48:08  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 2 listas 2 carga no  |  COINCIDE
+RESUMEN: 24 comparaciones, 24 coinciden, subió=sí, duración 238 s
+
+-- Ciclo 2 --  [UI] «Subió de 2 a 3 y volvió a 2 en 3 min 46 s»  (05_ui_ciclo_hpa_2.json)
+09:48:31  kubectl get hpa: cpu 12%/60% replicas 2  |  UI: cpu 12%/60% actuales 2 deseadas 2 listas 2 carga sí  |  COINCIDE
+09:48:41  kubectl get hpa: cpu 53%/60% replicas 2  |  UI: cpu 53%/60% actuales 2 deseadas 2 listas 2 carga sí  |  COINCIDE
+09:48:52  kubectl get hpa: cpu 53%/60% replicas 2  |  UI: cpu 53%/60% actuales 2 deseadas 2 listas 2 carga sí  |  COINCIDE
+09:49:02  kubectl get hpa: cpu 161%/60% replicas 2  |  UI: cpu 161%/60% actuales 2 deseadas 3 listas 2 carga sí  |  COINCIDE
+09:49:13  kubectl get hpa: cpu 162%/60% replicas 3  |  UI: cpu 162%/60% actuales 3 deseadas 3 listas 2 carga sí  |  COINCIDE
+09:49:24  kubectl get hpa: cpu 162%/60% replicas 3  |  UI: cpu 161%/60% actuales 3 deseadas 3 listas 2 carga sí  |  difiere (lecturas con ~1 s de diferencia)
+09:49:35  kubectl get hpa: cpu 161%/60% replicas 3  |  UI: cpu 161%/60% actuales 3 deseadas 3 listas 2 carga sí  |  COINCIDE
+09:49:45  kubectl get hpa: cpu 172%/60% replicas 3  |  UI: cpu 172%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:49:57  kubectl get hpa: cpu 137%/60% replicas 3  |  UI: cpu 137%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:50:07  kubectl get hpa: cpu 137%/60% replicas 3  |  UI: cpu 137%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:50:17  kubectl get hpa: cpu 109%/60% replicas 3  |  UI: cpu 109%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:50:27  kubectl get hpa: cpu 97%/60% replicas 3  |  UI: cpu 97%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:50:38  kubectl get hpa: cpu 97%/60% replicas 3  |  UI: cpu 97%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:50:48  kubectl get hpa: cpu 116%/60% replicas 3  |  UI: cpu 116%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:51:00  kubectl get hpa: cpu 118%/60% replicas 3  |  UI: cpu 118%/60% actuales 3 deseadas 3 listas 3 carga sí  |  COINCIDE
+09:51:10  kubectl get hpa: cpu 118%/60% replicas 3  |  UI: cpu 118%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:51:21  kubectl get hpa: cpu 92%/60% replicas 3  |  UI: cpu 92%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:51:31  kubectl get hpa: cpu 6%/60% replicas 3  |  UI: cpu 6%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:51:41  kubectl get hpa: cpu 6%/60% replicas 3  |  UI: cpu 6%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:51:52  kubectl get hpa: cpu 6%/60% replicas 3  |  UI: cpu 6%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:52:02  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 3 listas 3 carga no  |  COINCIDE
+09:52:12  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 2 listas 2 carga no  |  COINCIDE
+09:52:23  kubectl get hpa: cpu 4%/60% replicas 3  |  UI: cpu 4%/60% actuales 3 deseadas 2 listas 2 carga no  |  COINCIDE
+09:52:33  kubectl get hpa: cpu 5%/60% replicas 2  |  UI: cpu 5%/60% actuales 2 deseadas 2 listas 2 carga no  |  COINCIDE
+RESUMEN: 24 comparaciones, 23 coinciden, subió=sí, duración 243 s
+
+== f. Escalado manual con el HPA apagado ==
+[UI] Apagar HPA · PUT /monitor/hpa -> 200. Aviso: «El HPA no existe: el autoescalado está apagado (escalado manual).»
+[UI] Escalar a 4 réplicas · PUT /monitor/scale -> 200
+$ kubectl -n wine-mlops get deploy wine-api --no-headers      (09:54:14)
+wine-api   4/4   4     4     104m
+$ kubectl -n wine-mlops get hpa
+No resources found in wine-mlops namespace.
+$ kubectl -n wine-mlops get deploy wine-api --no-headers      (09:54:45, 30 s después: nadie lo deshizo)
+wine-api   4/4   4     4     105m
+[UI] Escalar a 2 réplicas · PUT /monitor/scale -> 200; a los 15 s: deseadas 2, listas 2.
+[UI] Encender HPA · PUT /monitor/hpa -> 200; CPU <unknown> y aviso hpa_unknown unos segundos; a los 36 s: 6 %/60 %, 2 réplicas, sin avisos.
+
+== g. metrics-server caído ==
+$ kubectl -n kube-system scale deploy/metrics-server --replicas=0
+deployment.apps/metrics-server scaled
+[UI] Indicador en rojo «2 aviso(s)»; CPU «<unknown> / 60 %»; CPU y memoria de los pods en «—».
+[UI] Aviso rojo: «metrics-server no responde: no hay CPU ni memoria de los pods y el HPA no puede escalar. Revisa: kubectl -n kube-system get pods -l k8s-app=metrics-server (service unavailable)»
+[UI] Aviso ámbar: «El HPA muestra la CPU en <unknown> y no puede escalar: ... unable to fetch metrics from resource metrics API ...»
+[UI] Traza del sondeo: 4 llamadas con 200 y la de métricas (kubectl top pods) con 503. La página siguió funcionando, sin excepciones de JavaScript.
+$ kubectl -n kube-system scale deploy/metrics-server --replicas=1 ; rollout status
+deployment "metrics-server" successfully rolled out
+[UI] 20 s después: sin avisos, CPU 36 %/60 %.
+
+== h. La traza coincide con el clúster (iniciar y detener carga) ==
+[UI] Iniciar carga · POST /monitor/load -> 201 · 129 ms · 3 llamada(s) a Kubernetes   (Job wine-load-gzx8j, 13:55:51Z)
+[UI] Detener carga · DELETE /monitor/load -> 200 · 1197 ms · 2 llamada(s) a Kubernetes; 8 s después: «Sin carga en curso».
+$ kubectl -n wine-mlops get events --sort-by=.lastTimestamp | grep wine-load     (13:56:13Z)
+24s   Normal   SuccessfulCreate   job/wine-load-gzx8j         Created pod: wine-load-gzx8j-smkph
+22s   Normal   Started            pod/wine-load-gzx8j-smkph   Container started
+14s   Normal   Killing            pod/wine-load-gzx8j-smkph   Stopping container load
+$ kubectl -n wine-mlops get jobs,pods -l app=wine-load     (el Job detenido y su pod ya no existen)
+job.batch/wine-load-mlmbd   Complete   1/1   2m34s   12m
+job.batch/wine-load-p97k2   Complete   1/1   2m38s   7m47s
+$ kubectl -n wine-mlops logs deploy/wine-monitor | grep -E "POST|DELETE|PATCH"
+k8s PATCH /apis/apps/v1/namespaces/wine-mlops/deployments/wine-api/scale -> 200 en 70.0 ms | kubectl -n wine-mlops scale deployment wine-api --replicas=2
+k8s POST /apis/autoscaling/v2/namespaces/wine-mlops/horizontalpodautoscalers -> 201 en 65.7 ms | kubectl apply -f k8s/hpa/hpa.yaml
+k8s POST /apis/batch/v1/namespaces/wine-mlops/jobs -> 201 en 24.0 ms | kubectl -n wine-mlops create -f k8s/load/job.yaml  # imagen=wine-api:local-752899e3398b LOAD_SECONDS=150 LOAD_THREADS=8 parallelism=1
+k8s DELETE /apis/batch/v1/namespaces/wine-mlops/jobs/wine-load-gzx8j?propagationPolicy=Background -> 200 en 269.6 ms | kubectl -n wine-mlops delete job wine-load-gzx8j
+
+== Estado final ==
+metrics-server 1 réplica, HPA wine-api presente (2 réplicas), API de compose arrancada de nuevo.
+Sesión de consola exportada: 05_ui_consola.json. Capturas PNG: las toma la persona que presenta.

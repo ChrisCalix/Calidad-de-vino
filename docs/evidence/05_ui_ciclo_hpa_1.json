@@ -1,0 +1,1101 @@
+{
+  "veredicto": "Subió de 2 a 3 y volvió a 2 en 4 min 7 s",
+  "ok": true,
+  "replicas_inicio": 2,
+  "replicas_pico": 3,
+  "inicio": "2026-12-08T13:44:05.790Z",
+  "fin_carga": "2026-12-08T13:46:41.259Z",
+  "pico": "2026-12-08T13:44:25.767Z",
+  "fin": "2026-12-08T13:48:13.034Z",
+  "duracion_segundos": 247,
+  "hpa": {
+    "exists": true,
+    "min_replicas": 2,
+    "max_replicas": 3,
+    "target_cpu_percent": 60,
+    "current_cpu_percent": 5,
+    "current_replicas": 2,
+    "desired_replicas": 2,
+    "last_scale_time": "2026-12-08T13:47:53Z",
+    "conditions": [
+      {
+        "type": "AbleToScale",
+        "status": "True",
+        "reason": "ReadyForNewScale",
+        "message": "recommended size matches current size"
+      },
+      {
+        "type": "ScalingActive",
+        "status": "True",
+        "reason": "ValidMetricFound",
+        "message": "the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)"
+      },
+      {
+        "type": "ScalingLimited",
+        "status": "True",
+        "reason": "TooFewReplicas",
+        "message": "the desired replica count is less than the minimum replica count"
+      }
+    ],
+    "behavior": {
+      "scale_up": {
+        "stabilization_window_seconds": 0,
+        "policies": [
+          {
+            "type": "Pods",
+            "value": 1,
+            "period_seconds": 30
+          }
+        ]
+      },
+      "scale_down": {
+        "stabilization_window_seconds": 60,
+        "policies": [
+          {
+            "type": "Pods",
+            "value": 1,
+            "period_seconds": 30
+          }
+        ]
+      }
+    }
+  },
+  "eventos": [
+    {
+      "time": "2026-12-08T13:48:05Z",
+      "type": "Warning",
+      "reason": "Unhealthy",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Readiness probe failed: Get \"http://10.244.2.28:8000/ready\": dial tcp 10.244.2.28:8000: connect: connection refused",
+      "count": 3
+    },
+    {
+      "time": "2026-12-08T13:47:53Z",
+      "type": "Normal",
+      "reason": "Killing",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Stopping container api",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:47:53Z",
+      "type": "Normal",
+      "reason": "SuccessfulDelete",
+      "kind": "ReplicaSet",
+      "object": "wine-api-7795b6f954",
+      "message": "Deleted pod: wine-api-7795b6f954-9q48z",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:47:53Z",
+      "type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "kind": "Deployment",
+      "object": "wine-api",
+      "message": "Scaled down replica set wine-api-7795b6f954 from 3 to 2",
+      "count": 9
+    },
+    {
+      "time": "2026-12-08T13:47:53Z",
+      "type": "Normal",
+      "reason": "SuccessfulRescale",
+      "kind": "HorizontalPodAutoscaler",
+      "object": "wine-api",
+      "message": "New size: 2; reason: All metrics below target",
+      "count": 4
+    },
+    {
+      "time": "2026-12-08T13:44:38Z",
+      "type": "Warning",
+      "reason": "Unhealthy",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Readiness probe failed: HTTP probe failed with statuscode: 503",
+      "count": 4
+    },
+    {
+      "time": "2026-12-08T13:44:27Z",
+      "type": "Warning",
+      "reason": "Unhealthy",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Startup probe failed: Get \"http://10.244.2.28:8000/health\": dial tcp 10.244.2.28:8000: connect: connection refused",
+      "count": 2
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "Scheduled",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Successfully assigned wine-mlops/wine-api-7795b6f954-9q48z to desktop-worker",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "Pulled",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Container image \"wine-api:local-752899e3398b\" already present on machine and can be accessed by the pod",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "Created",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Container created",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "Started",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-9q48z",
+      "message": "Container started",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "SuccessfulCreate",
+      "kind": "ReplicaSet",
+      "object": "wine-api-7795b6f954",
+      "message": "(combined from similar events): Created pod: wine-api-7795b6f954-9q48z",
+      "count": 5
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "kind": "Deployment",
+      "object": "wine-api",
+      "message": "Scaled up replica set wine-api-7795b6f954 from 2 to 3",
+      "count": 9
+    },
+    {
+      "time": "2026-12-08T13:44:23Z",
+      "type": "Normal",
+      "reason": "SuccessfulRescale",
+      "kind": "HorizontalPodAutoscaler",
+      "object": "wine-api",
+      "message": "New size: 3; reason: cpu resource utilization (percentage of request) above target",
+      "count": 4
+    },
+    {
+      "time": "2026-12-08T13:44:19Z",
+      "type": "Warning",
+      "reason": "Unhealthy",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-bnf7w",
+      "message": "Readiness probe failed: Get \"http://10.244.2.27:8000/ready\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+      "count": 1
+    },
+    {
+      "time": "2026-12-08T13:44:11Z",
+      "type": "Warning",
+      "reason": "Unhealthy",
+      "kind": "Pod",
+      "object": "wine-api-7795b6f954-pmmwk",
+      "message": "Readiness probe failed: Get \"http://10.244.1.18:8000/ready\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+      "count": 1
+    }
+  ],
+  "muestras": [
+    {
+      "t": 1796737445790,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:05.790Z"
+    },
+    {
+      "t": 1796737449871,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:09.871Z"
+    },
+    {
+      "t": 1796737450668,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:10.668Z"
+    },
+    {
+      "t": 1796737453750,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:13.750Z"
+    },
+    {
+      "t": 1796737456679,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:16.679Z"
+    },
+    {
+      "t": 1796737459765,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:19.765Z"
+    },
+    {
+      "t": 1796737462677,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 6,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:22.677Z"
+    },
+    {
+      "t": 1796737465767,
+      "current": 3,
+      "ready": 2,
+      "desired": 3,
+      "cpu": 110,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:25.767Z"
+    },
+    {
+      "t": 1796737468770,
+      "current": 3,
+      "ready": 2,
+      "desired": 3,
+      "cpu": 110,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:28.770Z"
+    },
+    {
+      "t": 1796737471672,
+      "current": 3,
+      "ready": 2,
+      "desired": 3,
+      "cpu": 110,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:31.672Z"
+    },
+    {
+      "t": 1796737474758,
+      "current": 3,
+      "ready": 2,
+      "desired": 3,
+      "cpu": 110,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:34.758Z"
+    },
+    {
+      "t": 1796737477762,
+      "current": 3,
+      "ready": 2,
+      "desired": 3,
+      "cpu": 110,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:37.762Z"
+    },
+    {
+      "t": 1796737480687,
+      "current": 3,
+      "ready": 2,
+      "desired": 3,
+      "cpu": 130,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:40.687Z"
+    },
+    {
+      "t": 1796737483749,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 130,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:43.749Z"
+    },
+    {
+      "t": 1796737486660,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 130,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:46.660Z"
+    },
+    {
+      "t": 1796737489675,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 130,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:49.675Z"
+    },
+    {
+      "t": 1796737492695,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 130,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:52.695Z"
+    },
+    {
+      "t": 1796737495678,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 139,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:55.678Z"
+    },
+    {
+      "t": 1796737498659,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 139,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:44:58.659Z"
+    },
+    {
+      "t": 1796737501761,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 139,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:01.761Z"
+    },
+    {
+      "t": 1796737504658,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 139,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:04.658Z"
+    },
+    {
+      "t": 1796737507769,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 139,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:07.769Z"
+    },
+    {
+      "t": 1796737510838,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 126,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:10.838Z"
+    },
+    {
+      "t": 1796737513692,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 126,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:13.692Z"
+    },
+    {
+      "t": 1796737516740,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 126,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:16.740Z"
+    },
+    {
+      "t": 1796737519670,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 126,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:19.670Z"
+    },
+    {
+      "t": 1796737522772,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 126,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:22.772Z"
+    },
+    {
+      "t": 1796737525679,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 115,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:25.679Z"
+    },
+    {
+      "t": 1796737528742,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 115,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:28.742Z"
+    },
+    {
+      "t": 1796737531692,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 115,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:31.692Z"
+    },
+    {
+      "t": 1796737534663,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 115,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:34.663Z"
+    },
+    {
+      "t": 1796737537851,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 115,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:37.851Z"
+    },
+    {
+      "t": 1796737540766,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 124,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:40.766Z"
+    },
+    {
+      "t": 1796737543744,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 124,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:43.744Z"
+    },
+    {
+      "t": 1796737546956,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 124,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:46.956Z"
+    },
+    {
+      "t": 1796737549676,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 124,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:49.676Z"
+    },
+    {
+      "t": 1796737552773,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 124,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:52.773Z"
+    },
+    {
+      "t": 1796737555740,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 128,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:55.740Z"
+    },
+    {
+      "t": 1796737558688,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 128,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:45:58.688Z"
+    },
+    {
+      "t": 1796737561751,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 128,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:01.751Z"
+    },
+    {
+      "t": 1796737564702,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 128,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:04.702Z"
+    },
+    {
+      "t": 1796737567765,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 128,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:07.765Z"
+    },
+    {
+      "t": 1796737571013,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 137,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:11.013Z"
+    },
+    {
+      "t": 1796737573857,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 137,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:13.857Z"
+    },
+    {
+      "t": 1796737576707,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 137,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:16.707Z"
+    },
+    {
+      "t": 1796737580000,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 137,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:20.000Z"
+    },
+    {
+      "t": 1796737582839,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 137,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:22.839Z"
+    },
+    {
+      "t": 1796737585739,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 142,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:25.739Z"
+    },
+    {
+      "t": 1796737588679,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 142,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:28.679Z"
+    },
+    {
+      "t": 1796737592176,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 142,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:32.176Z"
+    },
+    {
+      "t": 1796737595169,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 142,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:35.169Z"
+    },
+    {
+      "t": 1796737598172,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 142,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": true,
+      "hora": "2026-12-08T13:46:38.172Z"
+    },
+    {
+      "t": 1796737601259,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 135,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:41.259Z"
+    },
+    {
+      "t": 1796737604166,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 135,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:44.166Z"
+    },
+    {
+      "t": 1796737607184,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 135,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:47.184Z"
+    },
+    {
+      "t": 1796737610281,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 135,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:50.281Z"
+    },
+    {
+      "t": 1796737613118,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 135,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:53.118Z"
+    },
+    {
+      "t": 1796737616095,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 58,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:56.095Z"
+    },
+    {
+      "t": 1796737619258,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 58,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:46:59.258Z"
+    },
+    {
+      "t": 1796737622134,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 58,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:02.134Z"
+    },
+    {
+      "t": 1796737625281,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 58,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:05.281Z"
+    },
+    {
+      "t": 1796737628159,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 58,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:08.159Z"
+    },
+    {
+      "t": 1796737631267,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 25,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:11.267Z"
+    },
+    {
+      "t": 1796737634157,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 25,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:14.157Z"
+    },
+    {
+      "t": 1796737637129,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 25,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:17.129Z"
+    },
+    {
+      "t": 1796737640157,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 25,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:20.157Z"
+    },
+    {
+      "t": 1796737643202,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 25,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:23.202Z"
+    },
+    {
+      "t": 1796737646163,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 4,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:26.163Z"
+    },
+    {
+      "t": 1796737649263,
+      "current": 3,
+      "ready": 3,
+      "desired": 3,
+      "cpu": 4,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:47:29.263Z"
+    },
+    {
+      "t": 1796737693034,
+      "current": 2,
+      "ready": 2,
+      "desired": 2,
+      "cpu": 5,
+      "target": 60,
+      "min": 2,
+      "max": 3,
+      "load": false,
+      "hora": "2026-12-08T13:48:13.034Z"
+    }
+  ],
+  "acciones": [
+    {
+      "type": "single",
+      "kind": "action",
+      "title": "Iniciar carga",
+      "time": "2026-12-08T13:44:05.681Z",
+      "http": {
+        "method": "POST",
+        "path": "/monitor/load",
+        "body": {
+          "duration_seconds": 150,
+          "threads": 8,
+          "parallelism": 1
+        },
+        "status": 201,
+        "ms": 307,
+        "error": null,
+        "curl": "curl -s -X POST 'http://localhost:8081/monitor/load' -H 'Content-Type: application/json' -d '{\"duration_seconds\":150,\"threads\":8,\"parallelism\":1}'"
+      },
+      "k8s": [
+        {
+          "verb": "GET",
+          "path": "/apis/batch/v1/namespaces/wine-mlops/jobs?labelSelector=app%3Dwine-load",
+          "kubectl": "kubectl -n wine-mlops get jobs -l app=wine-load",
+          "status": 200,
+          "duration_ms": 17.9
+        },
+        {
+          "verb": "GET",
+          "path": "/apis/apps/v1/namespaces/wine-mlops/deployments/wine-api",
+          "kubectl": "kubectl -n wine-mlops get deployment wine-api -o jsonpath='{.spec.template.spec.containers[0].image}'",
+          "status": 200,
+          "duration_ms": 5.2
+        },
+        {
+          "verb": "POST",
+          "path": "/apis/batch/v1/namespaces/wine-mlops/jobs",
+          "kubectl": "kubectl -n wine-mlops create -f k8s/load/job.yaml  # imagen=wine-api:local-752899e3398b LOAD_SECONDS=150 LOAD_THREADS=8 parallelism=1",
+          "status": 201,
+          "duration_ms": 21
+        }
+      ],
+      "id": 10,
+      "kubectl": [
+        "kubectl -n wine-mlops get jobs -l app=wine-load",
+        "kubectl -n wine-mlops get deployment wine-api -o jsonpath='{.spec.template.spec.containers[0].image}'",
+        "kubectl -n wine-mlops create -f k8s/load/job.yaml  # imagen=wine-api:local-752899e3398b LOAD_SECONDS=150 LOAD_THREADS=8 parallelism=1"
+      ]
+    }
+  ]
+}

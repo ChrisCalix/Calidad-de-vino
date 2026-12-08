@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wine premium · MLOps en Kubernetes</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- Barra superior: estado del clúster, refrescado cada 3 s -->
+  <header class="topbar">
+    <div class="brand">🍷 Wine premium <span class="brand-sub">MLOps en Kubernetes</span></div>
+    <div class="bar-item" title="Versión y alias del modelo que sirven los pods (GET /api/model-info)">
+      <span class="bar-label">Modelo</span><span id="bar-model" class="bar-value">…</span>
+    </div>
+    <div class="bar-item" title="Pods de wine-api listos / deseados">
+      <span class="bar-label">Pods</span><span id="bar-pods" class="bar-value">…</span>
+    </div>
+    <div class="bar-item" title="CPU media que ve el HPA / objetivo">
+      <span class="bar-label">CPU</span><span id="bar-cpu" class="bar-value">…</span>
+    </div>
+    <div class="bar-item ms-auto" id="bar-state">
+      <span id="bar-dot" class="dot dot-amber"></span><span id="bar-text" class="bar-value">Consultando…</span>
+    </div>
+  </header>
+
+  <ul class="nav nav-tabs px-3 pt-2" id="tabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-predict" type="button">Predicción</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-balance" type="button">Balanceador</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-scale" type="button">Autoescalado</button></li>
+  </ul>
+
+  <main class="content">
+    <div id="avisos" class="px-3 pt-2"></div>
+    <div class="tab-content p-3">
+
+      <!-- ── Predicción ── -->
+      <section class="tab-pane fade show active" id="tab-predict">
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="card">
+              <div class="card-header d-flex align-items-center gap-2">
+                <strong>Propiedades del vino</strong>
+                <button type="button" class="btn btn-sm btn-outline-danger ms-auto" id="example-tinto">Ejemplo tinto</button>
+                <button type="button" class="btn btn-sm btn-outline-warning" id="example-blanco">Ejemplo blanco</button>
+              </div>
+              <div class="card-body">
+                <form id="predict-form" novalidate>
+                  <div class="row g-2" id="predict-fields"></div>
+                  <div class="d-flex align-items-center gap-3 mt-3">
+                    <button type="submit" class="btn btn-wine" id="predict-submit">Predecir</button>
+                    <span class="text-muted small">Se envía a <code>POST /api/predict</code> → Service <code>wine-api</code> del clúster.</span>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card h-100">
+              <div class="card-header"><strong>Resultado</strong></div>
+              <div class="card-body" id="predict-result">
+                <p class="text-muted mb-0">Rellena el formulario o carga un ejemplo y pulsa «Predecir».</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Balanceador ── -->
+      <section class="tab-pane fade" id="tab-balance">
+        <div class="monitor-down alert alert-danger d-none"></div>
+        <div class="card mb-3">
+          <div class="card-header"><strong>Pods de wine-api</strong> <span class="text-muted small">en vivo, cada 3 s</span></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Pod</th><th>Estado</th><th>Listo</th><th>Reinicios</th><th>Edad</th><th>CPU</th><th>Memoria</th><th>Nodo</th><th></th></tr></thead>
+              <tbody id="pods-body"><tr><td colspan="9" class="text-muted">Consultando…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="card-footer small" id="heal-result">Autorreparación: activa el tráfico continuo y pulsa «Eliminar» en un pod.</div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header"><strong>Prueba de reparto</strong></div>
+              <div class="card-body">
+                <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+                  <div><label class="form-label small mb-0" for="dist-count">Peticiones</label>
+                    <select id="dist-count" class="form-select form-select-sm"><option>20</option><option selected>100</option><option>500</option></select></div>
+                  <div><label class="form-label small mb-0" for="dist-conc">Concurrencia</label>
+                    <select id="dist-conc" class="form-select form-select-sm"><option>1</option><option selected>5</option><option>10</option><option>20</option></select></div>
+                  <button class="btn btn-wine btn-sm" id="dist-run" title="N × POST /api/predict; cada petición abre una conexión nueva hacia el Service wine-api">Enviar</button>
+                  <span id="dist-progress" class="small text-muted"></span>
+                </div>
+                <div id="dist-verdict" class="verdict d-none"></div>
+                <div class="chart-box"><canvas id="dist-chart"></canvas></div>
+                <div id="dist-stats" class="small mt-2"></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header d-flex align-items-center">
+                <strong>Tráfico continuo</strong>
+                <div class="form-check form-switch ms-auto mb-0">
+                  <input class="form-check-input" type="checkbox" role="switch" id="traffic-switch" title="Una petición POST /api/predict cada 200 ms">
+                  <label class="form-check-label small" for="traffic-switch">1 petición cada 200 ms</label>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="d-flex gap-4 mb-2">
+                  <div><div class="counter text-success" id="traffic-ok">0</div><div class="small text-muted">correctas</div></div>
+                  <div><div class="counter" id="traffic-fail">0</div><div class="small text-muted">fallidas</div></div>
+                  <button class="btn btn-sm btn-outline-secondary ms-auto align-self-start" id="traffic-reset">Reiniciar contadores</button>
+                </div>
+                <div class="small text-muted mb-1">Qué pod atendió cada petición (la más reciente a la derecha):</div>
+                <div id="traffic-timeline" class="timeline"></div>
+                <div id="traffic-legend" class="small mt-2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Autoescalado ── -->
+      <section class="tab-pane fade" id="tab-scale">
+        <div class="monitor-down alert alert-danger d-none"></div>
+        <div id="hpa-avisos"></div>
+        <div class="row g-3 mb-3">
+          <div class="col-6 col-lg-3"><div class="card stat"><div class="stat-label">CPU actual / objetivo</div><div class="stat-value" id="hpa-cpu">…</div><div class="progress"><div class="progress-bar" id="hpa-cpu-bar"></div></div></div></div>
+          <div class="col-6 col-lg-3"><div class="card stat"><div class="stat-label">Réplicas actuales / deseadas</div><div class="stat-value" id="hpa-replicas">…</div><div class="stat-note" id="hpa-ready"></div></div></div>
+          <div class="col-6 col-lg-2"><div class="card stat"><div class="stat-label">Mínimo – máximo</div><div class="stat-value" id="hpa-range">…</div><div class="stat-note" id="hpa-last-scale"></div></div></div>
+          <div class="col-6 col-lg-4"><div class="card stat"><div class="stat-label">Condiciones del HPA</div><ul class="conditions" id="hpa-conditions"><li class="text-muted">…</li></ul></div></div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header d-flex align-items-center"><strong>Réplicas y CPU en el tiempo</strong>
+            <span class="text-muted small ms-2">cada 3 s · hasta 30 min de historia</span></div>
+          <div class="card-body"><div class="chart-box chart-tall"><canvas id="hpa-chart"></canvas></div></div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header"><strong>Carga</strong> <span class="text-muted small">Job dentro del clúster contra el Service wine-api</span></div>
+              <div class="card-body">
+                <div class="d-flex flex-wrap align-items-end gap-2">
+                  <div><label class="form-label small mb-0" for="load-duration">Duración (s)</label><input id="load-duration" type="number" class="form-control form-control-sm num"></div>
+                  <div><label class="form-label small mb-0" for="load-threads">Hilos</label><input id="load-threads" type="number" class="form-control form-control-sm num"></div>
+                  <div><label class="form-label small mb-0" for="load-parallelism">Paralelismo (pods)</label><input id="load-parallelism" type="number" class="form-control form-control-sm num"></div>
+                  <button class="btn btn-wine btn-sm" id="load-start">Iniciar carga</button>
+                  <button class="btn btn-outline-danger btn-sm" id="load-stop" disabled>Detener carga</button>
+                </div>
+                <div id="load-countdown" class="mt-2 small"></div>
+                <div id="load-error" class="alert alert-warning py-1 px-2 mt-2 small d-none"></div>
+                <div class="guide mt-3"><strong>Qué debe pasar:</strong> <span id="hpa-guide">…</span></div>
+                <div id="cycle-verdict" class="verdict d-none mt-3"></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header"><strong>Escalado manual</strong></div>
+              <div class="card-body">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" role="switch" id="hpa-switch">
+                  <label class="form-check-label" for="hpa-switch">HPA activo</label>
+                </div>
+                <div class="d-flex align-items-end gap-2 mt-2">
+                  <div><label class="form-label small mb-0" for="scale-select">Réplicas</label>
+                    <select id="scale-select" class="form-select form-select-sm" disabled></select></div>
+                  <button class="btn btn-wine btn-sm" id="scale-apply" disabled>Escalar</button>
+                </div>
+                <div id="scale-error" class="alert alert-warning py-1 px-2 mt-2 small d-none"></div>
+                <p class="small text-muted mt-3 mb-0" id="scale-note">
+                  El selector solo se habilita con el HPA apagado: mientras existe, el HPA recalcula las
+                  réplicas cada 15 s y desharía cualquier cambio manual en segundos.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><strong>Eventos del HPA y del Deployment</strong></div>
+          <div class="table-responsive events-box">
+            <table class="table table-sm mb-0 small">
+              <thead><tr><th>Hora</th><th>Motivo</th><th>Objeto</th><th>Mensaje</th></tr></thead>
+              <tbody id="events-body"><tr><td colspan="4" class="text-muted">Consultando…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Consola de ejecución: visible en las tres pestañas -->
+  <aside id="console" class="console">
+    <div id="console-resize" class="console-resize" title="Arrastra para cambiar el tamaño"></div>
+    <div class="console-head">
+      <button class="console-btn" id="console-toggle" title="Plegar o desplegar la consola">▾</button>
+      <strong>Consola de ejecución</strong>
+      <span class="console-hint">HTTP del navegador → API de Kubernetes → kubectl equivalente</span>
+      <span class="ms-auto d-flex align-items-center gap-2">
+        <label><input type="checkbox" class="console-filter" value="prediction" checked> Predicción</label>
+        <label><input type="checkbox" class="console-filter" value="read" checked> Lectura</label>
+        <label><input type="checkbox" class="console-filter" value="action" checked> Acción</label>
+        <button class="console-btn" id="console-clear">Limpiar</button>
+        <button class="console-btn" id="console-download" title="JSON con toda la sesión">Descargar</button>
+      </span>
+    </div>
+    <div class="console-body" id="console-list"></div>
+  </aside>
+
+  <!-- Confirmación de acciones destructivas -->
+  <div class="modal fade" id="confirm-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title" id="confirm-title">Confirmar</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <p id="confirm-text"></p>
+          <div class="small text-muted">Se ejecutará:</div>
+          <pre class="kubectl-preview" id="confirm-kubectl"></pre>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="confirm-ok">Eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Versiones fijas desde el CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script type="module" src="js/controller.js"></script>
+</body>
+</html>

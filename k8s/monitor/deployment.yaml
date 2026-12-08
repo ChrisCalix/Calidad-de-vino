@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wine-monitor
+  namespace: wine-mlops
+  labels:
+    app: wine-monitor
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: wine-monitor
+  template:
+    metadata:
+      labels:
+        app: wine-monitor
+    spec:
+      serviceAccountName: wine-monitor
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: monitor
+          # scripts/k8s_up.sh sustituye esta etiqueta por una única derivada del ID de la
+          # imagen, igual que con wine-api.
+          image: wine-monitor:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            # Tope del escalado manual desde la UI. 4 es lo que ya demuestra
+            # scripts/demo_k8s.sh escalado (2 -> 4 -> 2); el HPA sigue limitado a 3.
+            - name: MAX_MANUAL_REPLICAS
+              value: "4"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

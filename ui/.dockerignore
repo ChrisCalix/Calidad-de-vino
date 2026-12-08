@@ -1,0 +1,4 @@
+# Lista blanca: a la imagen solo van los estáticos y la configuración de nginx.
+*
+!static/
+!nginx.conf

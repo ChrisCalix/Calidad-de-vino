@@ -300,3 +300,130 @@ código recién construido, y el Job de carga lee esa misma imagen del Deploymen
   la API todavía no la lee.
 - La secuencia completa de verificación (a–f) pasó una vez tras fijar `maxReplicas: 3`;
   `demo_hpa.sh` pasó dos veces seguidas dentro de ella.
+
+# Preguntas de defensa — Etapa 5
+
+Interfaz web dentro del clúster. Las cifras salen de
+[evidence/05_ui_verificacion.txt](evidence/05_ui_verificacion.txt) y de los JSON
+`evidence/05_ui_*.json`; el guion está en [UI_DEMO.md](UI_DEMO.md).
+
+## Interfaz y wine-monitor
+
+**¿Por qué la UI pasa por nginx y no llama directo a la API?**
+Por tres razones. (1) Mismo origen: el navegador carga la página y llama a `/api/` y
+`/monitor/` en `localhost:8081`, así que no hace falta CORS ni tocar la API, cuyo contrato
+está congelado. (2) La API y el monitor son Services internos; el navegador está fuera del
+clúster y no resuelve `wine-api.wine-mlops.svc.cluster.local`. nginx sí, porque corre
+dentro. (3) Una sola puerta de entrada: lo único publicado de la interfaz es el Service
+`wine-ui`; `wine-monitor` queda como ClusterIP detrás de él.
+
+**¿Por qué nginx no reutiliza conexiones hacia la API?**
+Porque el Service reparte *conexiones*, no peticiones: kube-proxy elige pod al abrir cada
+conexión. Con keep-alive todas las peticiones de una conexión irían al mismo pod y la
+prueba de reparto mentiría. `proxy_http_version 1.0` + `Connection: close` abre una
+conexión por petición. Medido desde la UI: 100 peticiones → 51 y 49 por pod.
+
+**¿Por qué nginx usa `resolver` y una variable en `proxy_pass`?**
+Con un nombre fijo nginx lo resuelve una sola vez al arrancar: si el Service todavía no
+existe, nginx no arranca; si su IP cambia, sigue llamando a la vieja. Con `resolver` (el
+DNS del clúster, tomado de `/etc/resolv.conf` por el entrypoint) y `set $upstream`, lo
+resuelve en cada petición con 5 s de caché.
+
+**¿Por qué hace falta wine-monitor y qué permisos tiene?**
+El navegador no puede hablar con la API de Kubernetes: no tiene credenciales ni debe
+tenerlas. `wine-monitor` es un servicio pequeño (FastAPI) que corre en `wine-mlops` con su
+propia ServiceAccount y traduce 7 operaciones concretas. Su Role
+([k8s/monitor/rbac.yaml](../k8s/monitor/rbac.yaml)) es solo del namespace y permite: leer
+pods, deployments, HPA, eventos y métricas de pods; borrar pods; crear, leer y borrar
+jobs; `patch` de `deployments/scale`; crear y borrar el HPA. No hay ClusterRole, ni
+secrets, ni configmaps, ni permiso para modificar el Deployment. Comprobado con
+`kubectl auth can-i`: `list pods` → yes, `get secrets` → no, `list pods` en `default` → no.
+
+**RBAC no filtra por etiqueta: ¿qué impide borrar un pod que no es de la API?**
+El código. `DELETE /monitor/pods/{name}` primero lee el pod y solo lo borra si tiene la
+etiqueta `app=wine-api`; si no, responde 403 sin llamar a `DELETE`
+(`test_no_borra_un_pod_que_no_es_de_wine_api`). El nombre se valida con una expresión
+regular antes de ponerlo en la ruta.
+
+**¿Por qué el Role tiene `get` y `list` de jobs si el enunciado solo pedía crear y borrar?**
+Porque `/monitor/status` debe decir si hay una carga en curso y cuánto le queda, y el 409
+de «carga duplicada» necesita saberlo antes de crear otra. Sin `list` no se puede. Es la
+única ampliación respecto a la lista mínima.
+
+**¿Cómo se demuestra que la UI consume el clúster y no un proceso local?**
+Con `docker compose stop api` y sin ningún `uvicorn` local (`pgrep` vacío),
+`localhost:8000` deja de responder y la UI sigue prediciendo; `served_by` es el nombre de
+un pod (`wine-api-7795b6f954-…`) y coincide con `kubectl -n wine-mlops get pods`. Además
+`curl http://localhost:8081/api/model-info` y `…/monitor/status` responden a través de nginx.
+
+**¿Qué se ve en pantalla cuando muere un pod?**
+En la tabla del Balanceador el pod pasa a `Terminating` (tachado, etiqueta «terminando»),
+aparece otro con la etiqueta «nuevo» y «Listo: no» hasta que carga el modelo, y la barra
+superior marca `Pods 1 / 2` en ámbar. Con el tráfico continuo activo la línea de tiempo
+deja de mostrar el color del pod borrado y el contador de fallidas se queda en 0: el
+`preStop` de 5 s saca al pod de los endpoints antes de que uvicorn se cierre. Medido:
+repuesto en 22,9 s, 114 peticiones durante la reposición, 0 fallidas.
+
+**¿Por qué las réplicas tardan en bajar?**
+Por el `behavior.scaleDown` del HPA: solo baja si la recomendación se mantiene 60 s
+(ventana de estabilización) y retira 1 pod cada 30 s. Antes, la CPU tarda hasta 30 s en
+reflejar que la carga terminó (metrics-server mide cada 15 s y el HPA recalcula cada
+15 s). La UI lo calcula y lo anuncia («volverá al mínimo hacia las HH:MM:SS») para que la
+espera no parezca una falla. Medido en el ciclo 1: la carga terminó a las 09:46:41 y el
+HPA bajó a 2 a las 09:47:53 (72 s después).
+
+**¿Qué riesgo tendría exponer wine-monitor fuera de una demo local y cómo se mitigaría?**
+No lleva login: cualquiera que llegue a él puede borrar pods de la API, lanzar carga
+(denegación de servicio), apagar el HPA y leer nombres de pods y eventos. El daño está
+acotado por RBAC al namespace y por los límites del código (rangos de la carga, una sola
+carga a la vez, réplicas entre 2 y el máximo), pero no es aceptable en un entorno
+compartido. Mitigaciones: autenticación delante (OIDC en el ingress o `oauth2-proxy`) y
+autorización por rol para las acciones; separar lectura y escritura en dos servicios con
+ServiceAccounts distintas; NetworkPolicy para que solo los pods `wine-ui` lleguen al
+monitor; TLS; límite de peticiones; y auditoría (el monitor ya registra en su log cada
+llamada a Kubernetes con su `kubectl` equivalente).
+
+**¿Qué comando kubectl equivale a cada botón de la interfaz?**
+Está en la tabla «Qué botón ejecuta qué» de [UI_DEMO.md](UI_DEMO.md) y en la propia
+interfaz: al pasar el cursor por un botón aparece el comando, y tras pulsarlo la consola
+muestra el que se ejecutó con los nombres reales (por ejemplo
+`kubectl -n wine-mlops delete pod wine-api-7795b6f954-x8fq7`).
+
+**¿Cómo se garantiza que la traza es lo que realmente se ejecutó y no un texto fijo?**
+En el monitor, toda llamada a Kubernetes pasa por `TracedKube.call`, el único punto que
+tiene acceso al cliente: anota verbo, ruta REST real, `kubectl` equivalente, código y
+duración, también cuando falla, y la traza viaja en el campo `trace` de cada respuesta.
+Las pruebas comparan la traza con las llamadas que recibió el cliente simulado, una a una.
+En el navegador, `apiClient.js` y `monitorClient.js` son los únicos módulos que llaman a
+`fetch` y los dos publican en la consola.
+
+**¿Por qué el tráfico continuo no envía exactamente 5 peticiones por segundo si un pod va lento?**
+Cada 200 ms lanza una petición, salvo que ya haya 2 en vuelo. En la primera prueba no
+tenía ese tope: cuando un pod se saturó, las peticiones se apilaron en él (hasta 50 a la
+vez), dejó de responder a las sondas y el HPA escaló. Con el tope, a 5 pet/s sostenidas
+la latencia p95 fue de 55 ms y la CPU del HPA rondó el 18 % (medido en la primera
+pasada de la sesión).
+
+**¿Por qué el escalado manual llega a 4 si el HPA tiene máximo 3?**
+Son límites distintos. El máximo del HPA (3) está pensado para convivir con el pod de
+carga; el escalado manual se hace sin carga y repite lo que ya demostraba
+`scripts/demo_k8s.sh escalado` (2 → 4 → 2). El tope manual es la variable
+`MAX_MANUAL_REPLICAS` del Deployment del monitor.
+
+## Límites conocidos de la etapa 5
+
+- `wine-monitor` no lleva autenticación: es una demo local y por eso es ClusterIP.
+- Bootstrap y Chart.js se cargan de un CDN con versión fija: sin Internet la página
+  funciona sin estilos de Bootstrap ni gráficas.
+- La historia de la gráfica y la consola viven en la memoria de la pestaña: al recargar
+  la página empiezan de cero (los eventos de Kubernetes sí se recuperan).
+- El comando `kubectl create -f k8s/load/job.yaml` que muestra la consola es el
+  equivalente conceptual: el archivo es una plantilla y el monitor sustituye la imagen, la
+  duración y los hilos (los valores usados aparecen junto al comando).
+- La UI de pruebas (`make test-ui`) necesita Node o Docker; en esta máquina se ejecuta con
+  la imagen `node:24-alpine`.
+- La VM de Docker Desktop (5,9 GiB, 1 GiB de swap) va justa: compilar imágenes o lanzar
+  contenedores a la vez que el clúster llenó el swap y provocó 34 respuestas 502 en una
+  prueba de autorreparación. Repetida con el clúster en reposo: 0 fallidas. No compilar
+  durante la demo.
+- Las capturas de pantalla de la verificación las toma la persona que presenta.

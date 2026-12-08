@@ -8,6 +8,7 @@ CONTEXTO="docker-desktop"
 MODELO="wine-premium-classifier"
 API_URL="${API_URL:-http://localhost:8080}"
 MLFLOW_URL="${MLFLOW_URL:-http://localhost:5678}"
+UI_URL="${UI_URL:-http://localhost:8081}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HPA_MANIFIESTO="$ROOT/k8s/hpa/hpa.yaml"
 
@@ -53,6 +54,16 @@ exigir_mlflow() {
     return 1
   fi
   info "MLflow sano; champion = versión $CHAMPION_VERSION de $MODELO"
+}
+
+# Etiqueta única derivada del ID de la imagen $1 (p. ej. wine-ui:local -> wine-ui:local-<id>).
+# El nodo guarda en caché cada etiqueta: con IfNotPresent nunca vería un :local reconstruido.
+etiqueta_unica() {
+  local id
+  id="$(docker image inspect "$1" --format '{{.Id}}')" || return 1
+  id="${id#sha256:}"
+  docker tag "$1" "$1-${id:0:12}"
+  echo "$1-${id:0:12}"
 }
 
 # Réplicas que el Deployment quiere en este momento (las fije una persona o el HPA).
