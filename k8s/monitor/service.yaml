@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wine-monitor
+  namespace: wine-mlops
+  labels:
+    app: wine-monitor
+spec:
+  # ClusterIP: el monitor puede borrar pods y no lleva login, así que no se publica fuera
+  # del clúster. Solo se llega a él a través del nginx de la UI (/monitor/).
+  type: ClusterIP
+  selector:
+    app: wine-monitor
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP

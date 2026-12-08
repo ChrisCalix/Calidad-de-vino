@@ -159,3 +159,6 @@ scripts/k8s_up.sh
 Desde otros pods del clúster la API está en
 `http://wine-api.wine-mlops.svc.cluster.local:8080` (Service `wine-api`, puerto 8080).
 Desde el navegador o el host: `http://localhost:8080`.
+
+La interfaz (etapa 5) ya consume ese Service desde dentro del clúster: su guion está en
+[UI_DEMO.md](UI_DEMO.md).

@@ -1,0 +1,59 @@
+# Identidad y permisos de wine-monitor. Todo es de namespace (Role, no ClusterRole): fuera
+# de wine-mlops el monitor no puede leer ni tocar nada, y dentro no ve secrets ni configmaps.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: wine-monitor
+  namespace: wine-mlops
+  labels:
+    app: wine-monitor
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: wine-monitor
+  namespace: wine-mlops
+  labels:
+    app: wine-monitor
+rules:
+  # Lectura del estado. RBAC no filtra por etiqueta: que un pod sea de wine-api antes de
+  # borrarlo lo comprueba el código (monitor/main.py, delete_pod).
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  # Escalado manual: solo el subrecurso scale, no el Deployment entero.
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["patch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  # Job de carga: crear y detener; get y list para saber si hay una carga en curso.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: wine-monitor
+  namespace: wine-mlops
+  labels:
+    app: wine-monitor
+subjects:
+  - kind: ServiceAccount
+    name: wine-monitor
+    namespace: wine-mlops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: wine-monitor

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wine-ui
+  namespace: wine-mlops
+  labels:
+    app: wine-ui
+spec:
+  # LoadBalancer: en Docker Desktop se publica en http://localhost:8081. Es la única
+  # puerta de entrada a la interfaz; wine-monitor queda detrás, como ClusterIP.
+  type: LoadBalancer
+  selector:
+    app: wine-ui
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http
+      protocol: TCP

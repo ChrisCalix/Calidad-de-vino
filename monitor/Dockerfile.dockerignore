@@ -1,0 +1,7 @@
+# Lista blanca del contexto de build de wine-monitor.
+*
+!monitor/
+!k8s/hpa/hpa.yaml
+!k8s/load/job.yaml
+**/__pycache__/
+**/*.pyc
