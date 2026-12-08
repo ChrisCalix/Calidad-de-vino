@@ -40,6 +40,22 @@ services:
       start_interval: 5s
     restart: unless-stopped
 
+  api:
+    build: .
+    image: wine-api:local
+    container_name: wine-api
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      # Siempre el alias: mover champion en el Registry y reiniciar este
+      # contenedor cambia el modelo servido, sin reconstruir la imagen.
+      MODEL_URI: models:/wine-premium-classifier@champion
+    ports:
+      - "8000:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   mlflow_data:
     name: mlflow_data

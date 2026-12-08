@@ -167,3 +167,65 @@ el mismo comando otra vez.
 - El umbral de decisión es 0,5 fijo; no se ajustó.
 - Los runs se entrenaron con cambios sin commitear: el tag `git_dirty` vale `true` y
   `git_commit` apunta al último commit de `main`, no al código exacto que entrenó.
+
+# Preguntas de defensa — Etapa 3
+
+Cifras y salidas tomadas de `docs/evidence/03_curl_local.txt`, `03_docker.txt` y
+`03_cambio_version.txt`.
+
+## API
+
+**¿Qué diferencia hay entre `/health` y `/ready`?**
+`/health` es liveness: responde 200 mientras el proceso esté vivo, tenga o no modelo.
+`/ready` es readiness: responde 200 solo si hay un modelo cargado y 503 con el motivo si
+no. Si `/health` falla hay que reiniciar el contenedor; si `/ready` falla solo hay que
+dejar de enviarle tráfico y esperar. Mezclarlos haría que un MLflow caído reiniciara la
+API en bucle sin arreglar nada.
+
+**¿Qué pasa si MLflow está caído al arrancar?**
+El proceso no se cae. El modelo se carga en un hilo aparte: `/health` responde 200 desde
+el primer segundo, y `/ready`, `/model-info` y `/predict` responden 503 con el error de
+conexión como motivo. La carga se reintenta cada 5 segundos, así que cuando MLflow vuelve
+la API pasa a lista sola, sin reiniciarla.
+
+**¿Por qué el modelo no va dentro de la imagen?**
+Porque la imagen es código y el modelo es un dato que cambia con otro ritmo. Con el modelo
+fuera, promover o volver atrás es mover un alias en el Registry y reiniciar el contenedor:
+no hay build ni imagen nueva que publicar. Además el Registry queda como única fuente de
+verdad: `/model-info` dice qué versión y qué run se están sirviendo. La comprobación de
+`03_docker.txt` cuenta 0 archivos de modelo dentro de la imagen.
+
+**¿Cómo demuestras que cambiar de versión no reconstruye nada?**
+Con el champion en la versión 2 se ejecuta `make promote` y `docker compose restart api`:
+`/model-info` pasa de la versión 2 a la 3 y el identificador de la imagen y la fecha de
+creación del contenedor son los mismos antes y después. Solo cambia la hora de inicio.
+
+**¿Por qué hay que reiniciar para que cambie el modelo?**
+La API resuelve el alias una vez, al arrancar, y carga esa versión concreta. Así todas las
+respuestas de un mismo proceso vienen del mismo modelo y `/model-info` nunca miente. El
+costo es que mover el alias no surte efecto hasta reiniciar.
+
+**¿De dónde sale la probabilidad, si `pyfunc.predict` devuelve solo la clase?**
+El modelo se carga con `mlflow.pyfunc` y de él se obtiene el pipeline de scikit-learn, que
+sí expone `predict_proba`. `premium` vale 1 cuando esa probabilidad alcanza el umbral del
+tag `decision_threshold` de la versión, no un número escrito en el código de la API.
+
+**¿Qué valida `/predict`?**
+Entre 1 y 1.000 registros, cada uno con exactamente las 11 variables, numéricas y dentro
+de los mismos rangos físicos que usa el ETL. Cualquier otra cosa devuelve 422 indicando el
+registro y el campo que falla.
+
+**¿Por qué las pruebas de la API no necesitan MLflow?**
+`create_app` recibe la función que carga el modelo. Las pruebas le pasan un modelo
+simulado, o una función que falla para comprobar el 503. Así las 19 pruebas corren en
+alrededor de un segundo y sin red.
+
+## Límites conocidos de la etapa 3
+
+- Mover el alias no cambia el modelo servido hasta reiniciar el contenedor.
+- La API no tiene autenticación ni límite de peticiones.
+- La imagen usa Python 3.14 y en esta máquina los modelos se entrenaron con un entorno
+  virtual de Python 3.12: MLflow lo avisa al cargar. Las predicciones del contenedor y de
+  uvicorn local coinciden para los ejemplos de tintos y blancos.
+- La imagen instala todo `requirements.txt`, incluido el servidor de MLflow que la API no
+  usa; la construcción en frío tardó unos 10 minutos.

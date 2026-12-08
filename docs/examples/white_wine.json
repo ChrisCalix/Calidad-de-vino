@@ -1,0 +1,30 @@
+{
+  "records": [
+    {
+      "fixed_acidity": 7.0,
+      "volatile_acidity": 0.27,
+      "citric_acid": 0.36,
+      "residual_sugar": 20.7,
+      "chlorides": 0.045,
+      "free_sulfur_dioxide": 45.0,
+      "total_sulfur_dioxide": 170.0,
+      "density": 1.001,
+      "ph": 3.0,
+      "sulphates": 0.45,
+      "alcohol": 8.8
+    },
+    {
+      "fixed_acidity": 6.6,
+      "volatile_acidity": 0.16,
+      "citric_acid": 0.4,
+      "residual_sugar": 1.5,
+      "chlorides": 0.044,
+      "free_sulfur_dioxide": 48.0,
+      "total_sulfur_dioxide": 143.0,
+      "density": 0.9912,
+      "ph": 3.54,
+      "sulphates": 0.52,
+      "alcohol": 12.4
+    }
+  ]
+}

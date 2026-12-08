@@ -1,0 +1,141 @@
+# Hito 3.1 - API local con uvicorn
+# 2026-12-08 06:36:42 -0400
+
+$ .venv/bin/python -m pytest tests/test_api.py -v
+============================= test session starts ==============================
+platform darwin -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/sonic/vino
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collected 19 items
+
+tests/test_api.py ...................                                    [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/sonic/vino/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 19 passed, 1 warning in 1.18s =========================
+
+
+$ make lint
+.venv/bin/python -m ruff check src tests api scripts
+All checks passed!
+
+
+## API contra el MLflow local (uvicorn en segundo plano, puerto 8000)
+$ PYTHONPATH=src MLFLOW_TRACKING_URI=http://localhost:5678 .venv/bin/uvicorn api.main:app --port 8000 &
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/health
+{"status":"ok"}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/ready
+{"status":"ready"}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/model-info
+{"model_name":"wine-premium-classifier","model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","loaded_at":"2026-12-08T10:36:49.456035Z","served_by":"iMac-de-Sonic.local"}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}' -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/red_wine.json
+{"predictions":[{"premium":0,"probability_premium":0.028348512402472582},{"premium":1,"probability_premium":0.8715861255582626}],"model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","served_by":"iMac-de-Sonic.local"}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}' -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/white_wine.json
+{"predictions":[{"premium":0,"probability_premium":0.20980259119965003},{"premium":0,"probability_premium":0.3056320450397404}],"model_version":"2","model_alias":"champion","run_id":"84d2f0f6dab7414b9a64924e5c9f9dca","served_by":"iMac-de-Sonic.local"}
+HTTP 200
+
+## Entrada invalida -> 422
+$ curl -s -w '\nHTTP %{http_code}' -X POST http://localhost:8000/predict -H 'content-type: application/json' -d '{"records": [{"ph": 9.0}]}' | cut -c1-400
+{"detail":[{"type":"missing","loc":["body","records",0,"fixed_acidity"],"msg":"Field required","input":{"ph":9.0}},{"type":"missing","loc":["body","records",0,"volatile_acidity"],"msg":"Field required","input":{"ph":9.0}},{"type":"missing","loc":["body","records",0,"citric_acid"],"msg":"Field required","input":{"ph":9.0}},{"type":"missing","loc":["body","records",0,"residual_sugar"],"msg":"Field r
+HTTP 422
+
+## El Registry dice lo mismo que /model-info
+$ make versions 2>&1 | grep -v Matplotlib
+.venv/bin/python -m wine.train.register list
+
+Versiones de 'wine-premium-classifier':
+version      alias               variante  test_f1_premium decision_threshold                           run_id
+      1          -    logistic_regression           0.4948                0.5 11a0b14569f54d33a194962cb0d3c29d
+      2   champion          random_forest           0.5238                0.5 84d2f0f6dab7414b9a64924e5c9f9dca
+      3 challenger hist_gradient_boosting           0.5195                0.5 3d6eef83ade7465f94f69f5bd5a56b8f
+
+
+## Log de uvicorn
+INFO:     Started server process [10326]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49819 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49821 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49823 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49826 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49836 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49838 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49840 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49842 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49844 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49846 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     Modelo wine-premium-classifier versión 2 cargado
+INFO:     127.0.0.1:49848 - "GET /ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49850 - "GET /ready HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49852 - "GET /model-info HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49854 - "POST /predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49856 - "POST /predict HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49858 - "POST /predict HTTP/1.1" 422 Unprocessable Entity
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [10326]
+
+## MLflow caido al arrancar: el proceso vive, /health 200 y /ready 503 con el motivo
+$ PYTHONPATH=src MLFLOW_TRACKING_URI=http://localhost:5999 .venv/bin/uvicorn api.main:app --port 8000 &
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/health
+{"status":"ok"}
+HTTP 200
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/ready
+{"status":"not_ready","reason":"El modelo todavía se está cargando."}
+HTTP 503
+
+(20 segundos despues)
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/ready
+{"status":"not_ready","reason":"MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError(\"HTTPConnection(host='localhost', port=5999): Failed to establish a new connection: [Errno 61] Connection refused\"))"}
+HTTP 503
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/model-info
+{"detail":"MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError(\"HTTPConnection(host='localhost', port=5999): Failed to establish a new connection: [Errno 61] Connection refused\"))"}
+HTTP 503
+
+$ curl -s -w '\nHTTP %{http_code}' -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/red_wine.json
+{"detail":"MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError(\"HTTPConnection(host='localhost', port=5999): Failed to establish a new connection: [Errno 61] Connection refused\"))"}
+HTTP 503
+
+$ curl -s -w '\nHTTP %{http_code}' http://localhost:8000/health
+{"status":"ok"}
+HTTP 200
+
+## Log de uvicorn
+INFO:     Started server process [10367]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:49865 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49867 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49869 - "GET /ready HTTP/1.1" 503 Service Unavailable
+WARNING:  No se pudo cargar el modelo (MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError("HTTPConnection(host='localhost', port=5999): Failed
+WARNING:  No se pudo cargar el modelo (MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError("HTTPConnection(host='localhost', port=5999): Failed
+WARNING:  No se pudo cargar el modelo (MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError("HTTPConnection(host='localhost', port=5999): Failed
+WARNING:  No se pudo cargar el modelo (MlflowException: API request to http://localhost:5999/api/2.0/mlflow/registered-models/alias failed with exception HTTPConnectionPool(host='localhost', port=5999): Max retries exceeded with url: /api/2.0/mlflow/registered-models/alias?name=wine-premium-classifier&alias=champion (Caused by NewConnectionError("HTTPConnection(host='localhost', port=5999): Failed
+INFO:     127.0.0.1:49887 - "GET /ready HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49889 - "GET /model-info HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49891 - "POST /predict HTTP/1.1" 503 Service Unavailable
+INFO:     127.0.0.1:49893 - "GET /health HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [10367]

@@ -5,9 +5,10 @@ Proyecto para predecir si un vino es **premium** (nota de calidad ≥ 7) a parti
 
 ## Estado
 
-Etapa 2: datos, entrenamiento y registro de modelos. Hay 9 runs comparables en el
-experimento `wine-premium` y 3 versiones de `wine-premium-classifier` con los aliases
-`champion` y `challenger`. La API, el drift y Kubernetes llegan en etapas posteriores.
+Etapa 3: API de predicción en Docker. `docker compose up -d --build` levanta MLflow y la
+API; la API descarga del Registry la versión que tenga el alias `champion`. Antes hacen
+falta los runs y las versiones de la etapa 2 (9 runs en `wine-premium` y 3 versiones de
+`wine-premium-classifier`). El drift y Kubernetes llegan en etapas posteriores.
 
 ## Requisitos
 
@@ -81,6 +82,32 @@ make promote   # challenger pasa a champion (y el champion anterior a challenger
 - `make sweep` añade 9 runs cada vez que se ejecuta.
 - Los modelos se guardan con `mlflow.sklearn.log_model` en formato skops; no hay pickle ni
   joblib en el repositorio.
+
+## API
+
+Con el servidor MLflow arriba y el alias `champion` asignado:
+
+```bash
+docker compose up -d --build
+curl -f http://localhost:8000/ready
+curl -s -X POST http://localhost:8000/predict -H 'content-type: application/json' -d @docs/examples/red_wine.json
+curl -s http://localhost:8000/model-info
+```
+
+| Endpoint | Respuesta |
+| --- | --- |
+| `GET /health` | 200 si el proceso vive |
+| `GET /ready` | 200 con el modelo cargado; 503 con el motivo si no |
+| `GET /model-info` | nombre, versión, alias, `run_id`, `loaded_at`, `served_by` |
+| `POST /predict` | por registro `premium` y `probability_premium`, más versión, alias, `run_id` y `served_by` |
+
+- La imagen `wine-api:local` no contiene el modelo: lo descarga al arrancar según
+  `MODEL_URI` y `MLFLOW_TRACKING_URI`.
+- Cambiar de versión sin reconstruir: `make promote && docker compose restart api`.
+- La primera construcción instala todas las dependencias y puede tardar unos 10 minutos.
+- Sin Docker: `PYTHONPATH=src MLFLOW_TRACKING_URI=http://localhost:5678 uvicorn api.main:app --port 8000`.
+- Cuerpos de ejemplo en [docs/examples/](docs/examples/); documentación interactiva en
+  <http://localhost:8000/docs>.
 
 ## Estructura
 
